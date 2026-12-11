@@ -532,7 +532,7 @@ def _run_transaction(record: Path) -> int:
         if committed or acknowledged:
             answer = ctypes.windll.user32.MessageBoxW(None, f"{exc}\n\nOpen the download page?", PRODUCT + " update", 0x14)
             if answer == 6:
-                open_url("https://www.justagwas.com/projects/" + PRODUCT.lower() + "/download")
+                open_url("https://github.com/el3ssal/OpenPiano/releases")  # fork: never send users to upstream downloads
         return 1
     finally:
         if kernel is not None:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 
+import shutil
 import sys
 import threading
 import time
@@ -37,8 +38,10 @@ from openpiano.core.config import (
     normalize_ui_scale,
 )
 from openpiano.core.instrument_registry import (
+    SOUNDFONT_EXTENSIONS,
     InstrumentInfo,
     discover_instruments,
+    ensure_user_fonts_dir,
     is_hifi_piano,
     localappdata_fonts_dir,
     select_fallback_instrument,
@@ -180,6 +183,9 @@ class PianoAppController(QObject):
         self._black_key_pressed_color = settings.black_key_pressed_color
         self._window_x = settings.window_x
         self._window_y = settings.window_y
+        self._window_width = settings.window_width
+        self._window_height = settings.window_height
+        self._window_maximized = bool(settings.window_maximized)
         refresh_keyboard_labels()
         self._space_override_off = False
         self._pedal_state = PedalState()
@@ -408,6 +414,8 @@ class PianoAppController(QObject):
         self.window.donateRequested.connect(self._on_donate_requested)
         self.window.resetDefaultsRequested.connect(self._on_reset_defaults_requested)
         self.window.pianoDownloadRequested.connect(self._on_piano_download_requested)
+        self.window.addSoundRequested.connect(self._on_add_sound_requested)
+        self.window.soundFilesDropped.connect(self._add_sound_files)
         self.window.pianoDownloadCanceled.connect(self._cancel_piano_download)
         self.window.resetKeyColorsRequested.connect(self._on_reset_key_colors_requested)
         self.window.updateProgressCanceled.connect(self._on_update_progress_canceled)
@@ -907,6 +915,63 @@ class PianoAppController(QObject):
             return
         self._midi_manager.close()
         self._reset_midi_input()
+
+    def _on_add_sound_requested(self) -> None:
+        paths, _ = QFileDialog.getOpenFileNames(
+            self.window,
+            "Add a sound (SoundFont file)",
+            "",
+            "SoundFont files (*.sf2 *.sf3);;All files (*)",
+        )
+        if paths:
+            self._add_sound_files(paths)
+
+    def _add_sound_files(self, paths) -> None:
+        """Copy user-picked .sf2/.sf3 files into the sounds folder and select the first."""
+        target_dir = ensure_user_fonts_dir()
+        added: list[Path] = []
+        problems: list[str] = []
+        for raw in paths or []:
+            source = Path(str(raw))
+            if source.suffix.lower() not in SOUNDFONT_EXTENSIONS or not source.is_file():
+                problems.append(f"{source.name}: not a .sf2/.sf3 file")
+                continue
+            destination = target_dir / source.name
+            try:
+                if destination.resolve() == source.resolve():
+                    added.append(destination)
+                    continue
+            except OSError:
+                pass
+            counter = 2
+            while destination.exists():
+                destination = target_dir / f"{source.stem} ({counter}){source.suffix}"
+                counter += 1
+            try:
+                shutil.copy2(source, destination)
+                added.append(destination)
+            except OSError as exc:
+                problems.append(f"{source.name}: {exc}")
+        if added:
+            self._refresh_instruments()
+            first = added[0].resolve()
+            match = next(
+                (item for item in self._instruments if item.path.resolve() == first), None
+            )
+            if match is not None:
+                self._apply_instrument_selection(
+                    match.id, match.default_bank, match.default_preset, persist=True
+                )
+            names = ", ".join(path.name for path in added)
+            self.window.show_info(
+                "Sound added",
+                f"Added: {names}\n\nIt is now selected in Controls > Instrument. "
+                "Your sounds are stored in:\n" + str(target_dir),
+            )
+        if problems:
+            self.window.show_warning(
+                "Some sounds could not be added", "\n".join(problems)
+            )
 
     def _refresh_instruments(self) -> None:
         try:
@@ -1801,6 +1866,9 @@ class PianoAppController(QObject):
         self._black_key_pressed_color = defaults.black_key_pressed_color
         self._window_x = defaults.window_x
         self._window_y = defaults.window_y
+        self._window_width = defaults.window_width
+        self._window_height = defaults.window_height
+        self._window_maximized = defaults.window_maximized
         self._default_keybind_map_full = build_default_keybind_map_full()
         self._custom_keybind_overrides = {}
         self._retained_legacy_keybinds = {}
@@ -1940,6 +2008,9 @@ class PianoAppController(QObject):
             return False
         if watched is self.window and event.type() == QEvent.Move:
             self._on_window_moved()
+            return False
+        if watched is self.window and event.type() == QEvent.Resize:
+            self._on_window_resized()
             return False
         if event.type() in {QEvent.ApplicationDeactivate, QEvent.WindowDeactivate}:
             self._stop_local_notes()
@@ -2757,6 +2828,9 @@ class PianoAppController(QObject):
             black_key_pressed_color=self._black_key_pressed_color,
             window_x=self._window_x,
             window_y=self._window_y,
+            window_width=self._window_width,
+            window_height=self._window_height,
+            window_maximized=self._window_maximized,
             custom_keybinds={**self._retained_legacy_keybinds, **serialize_custom_keybind_payload(self._custom_keybind_overrides)},
         )
         try:
@@ -2779,7 +2853,7 @@ class PianoAppController(QObject):
             self._on_keybind_note_selected(self._keybind_selected_note)
 
     def _on_window_moved(self) -> None:
-        if self._is_shutdown or not self.window.isVisible() or self.window.isFullScreen():
+        if self._is_shutdown or not self.window.isVisible() or self.window.isFullScreen() or self.window.isMaximized():
             return
         position = self.window.pos()
         x = int(position.x())
@@ -2792,6 +2866,23 @@ class PianoAppController(QObject):
         self._window_y = y
         self._schedule_persist()
 
+    def _on_window_resized(self) -> None:
+        if self._is_shutdown or not self.window.isVisible() or self.window.isFullScreen():
+            return
+        maximized = self.window.isMaximized()
+        if maximized != self._window_maximized:
+            self._window_maximized = maximized
+            self._schedule_persist()
+        if maximized:
+            return
+        width = int(self.window.width())
+        height = int(self.window.height())
+        if self._window_width == width and self._window_height == height:
+            return
+        self._window_width = width
+        self._window_height = height
+        self._schedule_persist()
+
     def _is_sustain_temporarily_off(self) -> bool:
         if self._hold_space_for_sustain:
             return not self._space_override_off
@@ -2799,6 +2890,14 @@ class PianoAppController(QObject):
 
     def _trigger_update_check(self, manual: bool) -> None:
         if self._is_shutdown:
+            return
+        if not UPDATE_CHECK_MANIFEST_URL:
+            if manual:
+                self.window.show_info(
+                    "Updates",
+                    "This fork does not auto-update. New versions are published "
+                    "as releases on GitHub:\n" + OFFICIAL_WEBSITE_URL + "/releases",
+                )
             return
         with self._update_lock:
             if self._update_check_active or self._update_install_active:
@@ -3133,7 +3232,7 @@ class PianoAppController(QObject):
     def run(self) -> None:
         self.window._update_install_gate = self._update_blocked_reason
         self.window._update_install_confirm = self._confirm_update_recording
-        self.window.show_at_position_or_centered(self._window_x, self._window_y)
+        self.window.show_at_position_or_centered(self._window_x, self._window_y, self._window_width, self._window_height, self._window_maximized)
         QTimer.singleShot(400, self._post_startup_prompts)
 
     def _maybe_warn_audio_unavailable(self) -> None:

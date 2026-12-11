@@ -3,7 +3,7 @@ name: Question
 about: Ask a usage or development question
 title: "[Question]: "
 labels: question
-assignees: Justagwas
+assignees: el3ssal
 ---
 
 ## Question

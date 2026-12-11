@@ -1,4 +1,13 @@
-# Contributing to OpenPiano
+# Contributing to OpenPiano (Ahmed Elassal's fork)
+
+> This repository is Ahmed Elassal's fork of
+> [Justagwas/OpenPiano](https://github.com/Justagwas/OpenPiano), kept
+> under GPL-3.0. Contributions here should target the fork's goals:
+> a resizable window, calm scrolling, beginner-friendly UX, easy
+> SoundFont adding, and a proper Windows installer. Fixes that also
+> apply upstream are welcome there too — consider offering them to the
+> original project.
+
 
 Thanks for your interest in contributing to OpenPiano.
 

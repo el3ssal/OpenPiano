@@ -26,3 +26,6 @@ dist/
 /OpenPiano/soundfonts/
 /OpenPiano/user_soundfonts/
 /scripts/
+# Fork build outputs (GitHub Actions artifacts / local packaging)
+/dist-installer/
+OpenPiano-*-portable.zip

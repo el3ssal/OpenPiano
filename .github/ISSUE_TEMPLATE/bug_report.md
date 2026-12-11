@@ -3,7 +3,7 @@ name: Bug report
 about: Report a problem in OpenPiano
 title: "[Bug]: "
 labels: bug
-assignees: Justagwas
+assignees: el3ssal
 ---
 
 ## Description

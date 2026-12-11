@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Private security report
-    url: mailto:email@justagwas.com
+    url: https://github.com/el3ssal/OpenPiano/security/advisories/new
     about: Report suspected vulnerabilities privately instead of opening a public issue.
+  - name: Original project
+    url: https://github.com/Justagwas/OpenPiano
+    about: This is Ahmed Elassal's fork. Bugs in the original app that also happen upstream may belong there.

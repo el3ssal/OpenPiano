@@ -1,5 +1,63 @@
 # OpenPiano
 
+> **This is Ahmed Elassal's fork of [Justagwas/OpenPiano](https://github.com/Justagwas/OpenPiano).**
+> All credit for the original application goes to its author, Justagwas.
+> This fork is maintained for personal use and shared in case it helps
+> anyone else. It stays under the same license as upstream: **GPL-3.0**
+> (see [LICENSE](LICENSE)). The original README follows unchanged below.
+>
+> Fork version **2.1.0**, based on upstream **2.0.2**.
+>
+> Original project: https://github.com/Justagwas/OpenPiano ·
+> Website: https://www.justagwas.com/projects/openpiano/ ·
+> Donations to the original author: https://www.justagwas.com/donate
+
+## What this fork changes
+
+- **Normal window**: the window can be resized and maximized (upstream
+  locked it to a fixed size). The piano stretches with the window, and
+  the window size/position are remembered between runs.
+- **Calm scrolling**: the Controls/Settings panels scroll gently with
+  the mouse wheel and trackpad instead of jumping.
+- **Beginner-friendly**: plain-language labels (e.g. "Note strength"
+  instead of "Velocity"), a tooltip on the main buttons and sliders,
+  and tutorial wording aimed at people playing with a computer keyboard.
+- **Add your own sounds easily**: Settings → *Add a sound* picks a
+  SoundFont file (`.sf2`/`.sf3`), copies it into the app's sounds
+  folder and selects it. Dragging the file onto the window works too.
+  The in-app Steinway D-274 download (~400 MB, then offline) is kept
+  and labelled more clearly.
+- **Windows installer + portable zip** built automatically by GitHub
+  Actions (`.github/workflows/build-windows.yml`, Inno Setup script in
+  `installer/OpenPiano.iss`). Tagging `v*` attaches both to a GitHub
+  Release. The installer uses its own app id, so it never replaces an
+  upstream OpenPiano install, and this fork does not auto-update from
+  upstream — new versions are published as GitHub Releases here.
+- **Note on built-in sounds**: the upstream repository does not include
+  its bundled SoundFonts (`OpenPiano/soundfonts/` is git-ignored), so a
+  build from this repo starts without a built-in piano sound until you
+  download the Steinway D-274 in Settings or add your own `.sf2`/`.sf3`
+  file. If that folder exists at build time, CI bundles it automatically.
+  The D-274 file itself is downloaded from the original author's public
+  download service (`downloads.justagwas.com`), exactly as upstream does,
+  and is verified against a pinned SHA-256 before use.
+
+## Download (this fork)
+
+Get the installer (`OpenPianoSetup.exe`) or the portable zip from this
+repository's [Releases](https://github.com/el3ssal/OpenPiano/releases).
+
+**SmartScreen warning:** the installer is not code-signed, so Windows
+SmartScreen may warn that the publisher is unknown. That is expected
+for unsigned open-source builds. Only download from this repository's
+Releases page; if you are not comfortable, build from source instead
+(the workflow above shows exactly how the installer is produced).
+
+Settings and your added sounds are stored in
+`%LOCALAPPDATA%\OpenPiano` (including for the portable zip).
+
+---
+
 <div align="center">
 
 [![Code: GitHub](https://img.shields.io/badge/Code-GitHub-111827.svg?style=flat&logo=github&logoColor=white)](https://github.com/Justagwas/openpiano)

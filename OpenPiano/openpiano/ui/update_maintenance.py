@@ -86,7 +86,7 @@ class UpdateMaintenance(QObject):
             except (OSError, RuntimeError, ValueError):
                 pass
             if choice == 'manual':
-                open_url('https://www.justagwas.com/projects/' + PRODUCT.lower() + '/download')
+                open_url('https://github.com/el3ssal/OpenPiano/releases')  # fork: never send users to upstream downloads
         if self.worker is None and self.notice is None:
             self.timer.stop()
 

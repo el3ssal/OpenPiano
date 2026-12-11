@@ -19,13 +19,13 @@ class TutorialFlowService:
             {
                 "id": "welcome",
                 "title": "Welcome",
-                "body": "This tutorial walks through the core controls. Click Next to begin.",
+                "body": "New to piano? No problem. This short tour shows how to play with your computer keyboard. Click Next to begin.",
                 "target": "",
             },
             {
                 "id": "piano",
                 "title": "Piano",
-                "body": "Use your keyboard or mouse to play notes. Pressed keys highlight instantly.",
+                "body": "Play with your computer keyboard: each piano key shows the computer key that plays it. You can also click the piano with your mouse. Hold Space to let notes ring longer, like a pedal.",
                 "target": "piano",
             },
             {
@@ -91,21 +91,21 @@ class TutorialFlowService:
             {
                 "id": "sound_section",
                 "title": "Sound Settings",
-                "body": "Tune volume, velocity, transpose, and sustain behavior in this section.",
+                "body": "Simple sound controls: Volume, Note strength (how hard keys are pressed), Pitch shift, and Sustain (how long notes ring). Hover any control for a plain explanation.",
                 "target": "sound_section",
                 "open_settings": True,
             },
             {
                 "id": "sound_velocity",
-                "title": "Velocity",
-                "body": "Velocity sets note attack strength for computer keyboard and mouse input (1-127). External MIDI input keeps the velocity from your hardware.",
+                "title": "Note strength",
+                "body": "Note strength is how hard each key is pressed. Higher sounds louder and brighter. It applies to your computer keyboard and mouse.",
                 "target": "sound_velocity",
                 "open_settings": True,
             },
             {
                 "id": "soundfont_folder",
                 "title": "Custom SoundFonts",
-                "body": "To use your own soundfonts, place .sf2 or .sf3 files in this folder:\n{soundfonts_dir}",
+                "body": "Want a more realistic piano? In Settings, download the Steinway D-274, or use Add a sound to pick a .sf2/.sf3 file from your computer. You can also drag the file onto the window. Your sounds live in:\n{soundfonts_dir}",
                 "target": "controls_instrument",
                 "open_controls": True,
             },
