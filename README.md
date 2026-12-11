@@ -33,14 +33,19 @@
   Release. The installer uses its own app id, so it never replaces an
   upstream OpenPiano install, and this fork does not auto-update from
   upstream — new versions are published as GitHub Releases here.
-- **Note on built-in sounds**: the upstream repository does not include
-  its bundled SoundFonts (`OpenPiano/soundfonts/` is git-ignored), so a
-  build from this repo starts without a built-in piano sound until you
-  download the Steinway D-274 in Settings or add your own `.sf2`/`.sf3`
-  file. If that folder exists at build time, CI bundles it automatically.
-  The D-274 file itself is downloaded from the original author's public
-  download service (`downloads.justagwas.com`), exactly as upstream does,
-  and is verified against a pinned SHA-256 before use.
+- **Built-in piano sound included**: the app ships with the
+  **YDP Grand Piano** SoundFont (Yamaha Disklavier Pro samples by
+  Zenph Studios for OLPC; SoundFont by Roberto Gordo Saez for the
+  [FreePats project](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html)),
+  licensed **CC BY 3.0** — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+  It plays from the first run, fully offline. (The upstream repository
+  does not include its own bundled SoundFonts, so this fork adds this
+  freely-licensed one; CI downloads it from FreePats at build time,
+  verifies it against a pinned SHA-256, and bundles it — the binary is
+  not committed to git.) The optional Steinway D-274 file is downloaded
+  from the original author's public download service
+  (`downloads.justagwas.com`), exactly as upstream does, and is verified
+  against a pinned SHA-256 before use.
 
 ## Download (this fork)
 

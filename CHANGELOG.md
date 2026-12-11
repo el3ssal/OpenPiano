@@ -11,6 +11,9 @@ based on upstream 2.0.2), so installer/version comparisons stay sane.
 First fork release, based on upstream 2.0.2.
 
 ### Added
+- Bundled default piano: YDP Grand Piano SoundFont (CC BY 3.0, FreePats)
+  downloaded and SHA-256-verified at build time, so the app makes sound
+  on first run, offline. Attribution in THIRD_PARTY_NOTICES.md.
 - "Add a sound" button (Settings): pick a SoundFont (`.sf2`/`.sf3`),
   it is copied into the app's sounds folder and selected automatically.
 - Drag-and-drop a `.sf2`/`.sf3` file onto the window to add it.

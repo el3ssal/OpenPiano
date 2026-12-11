@@ -37,11 +37,13 @@ for unsigned open-source software. Only download from this repository's
 Releases page. If you prefer, you can build it yourself — the GitHub
 Actions workflow in this repo shows every step.
 
-**First-run note:** this build does not bundle a built-in piano sound
-(the upstream repo does not include its SoundFonts). On first run,
-open Settings and either download the Steinway D-274 or add your own
-`.sf2`/`.sf3` sound file; after that everything works offline.
-Settings and sounds live in `%LOCALAPPDATA%\OpenPiano`.
+**Sound included:** a grand piano plays from the first run, fully
+offline — the YDP Grand Piano SoundFont (Yamaha Disklavier Pro samples
+by Zenph Studios for OLPC; SoundFont by Roberto Gordo Saez for the
+FreePats project), licensed CC BY 3.0 (see THIRD_PARTY_NOTICES.md in
+the repo). Optionally download the Steinway D-274 in Settings or add
+your own `.sf2`/`.sf3` sound file. Settings and sounds live in
+`%LOCALAPPDATA%\OpenPiano`.
 
 This fork does not auto-update. Check this Releases page for new
 versions.

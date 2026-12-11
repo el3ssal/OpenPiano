@@ -23,9 +23,12 @@ dist/
 /OpenPiano/tests/
 
 /OpenPiano/OpenPiano_config.json
-/OpenPiano/soundfonts/
+/OpenPiano/soundfonts/*
 /OpenPiano/user_soundfonts/
 /scripts/
 # Fork build outputs (GitHub Actions artifacts / local packaging)
 /dist-installer/
 OpenPiano-*-portable.zip
+# ...but keep the bundled-piano sidecar + license notice tracked
+!/OpenPiano/soundfonts/GrandPiano.sf2.json
+!/OpenPiano/soundfonts/YDP-GrandPiano-LICENSE.txt
