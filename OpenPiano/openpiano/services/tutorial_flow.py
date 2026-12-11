@@ -31,7 +31,7 @@ class TutorialFlowService:
             {
                 "id": "stats",
                 "title": "Stats Bar",
-                "body": "Live values show volume, sustain state, Keys Per Second, and held notes. Polyphony is how many notes can sound at once; transpose (pitch shift) is how far every note is shifted up or down.",
+                "body": "Live values show volume, sustain state, keys pressed per second, and held notes. 'Notes sounding' is how many notes are ringing at once; pitch shift is how far every note is shifted up or down.",
                 "target": "stats",
                 "show_stats": True,
             },
