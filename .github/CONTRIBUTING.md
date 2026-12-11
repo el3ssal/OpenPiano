@@ -1,4 +1,12 @@
-# Contributing to OpenPiano
+# Contributing to OpenPiano (Ahmed Elassal's fork)
+
+> This repository is Ahmed Elassal's version of OpenPiano, built on
+> the original open-source project and kept under GPL-3.0 (see the
+> README for credits). It is maintained independently: issues and
+> contributions belong here. Goals: a resizable window, calm
+> scrolling, beginner-friendly UX, easy SoundFont adding, and a
+> proper Windows installer.
+
 
 Thanks for your interest in contributing to OpenPiano.
 

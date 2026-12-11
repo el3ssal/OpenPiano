@@ -5,6 +5,4 @@ __all__ = [
     "note_lifecycle",
     "recording_export",
     "tutorial_flow",
-    "update_check",
-    "update_payloads",
 ]

@@ -74,7 +74,64 @@ def _resolve_icon_path() -> Path | None:
     return None
 
 
+def _self_check() -> int:
+    """Headless dependency check for CI: `OpenPiano --self-check`.
+
+    Imports every third-party module the app loads dynamically at runtime
+    (fluidsynth, mido, rtmidi) so a packaging mistake that drops them
+    from the frozen bundle fails the build instead of reaching users.
+    Exit code 0 = all present, 1 = something missing. Results also go to
+    the file named by OPENPIANO_SELF_CHECK_LOG when set (the windowed
+    build has no console).
+    """
+    import importlib
+
+    lines: list[str] = []
+    ok = True
+
+    def check(name: str, loader) -> None:
+        nonlocal ok
+        try:
+            loader()
+        except Exception as exc:  # noqa: BLE001 - report, don't crash
+            ok = False
+            lines.append(f"FAIL {name}: {type(exc).__name__}: {exc}")
+        else:
+            lines.append(f"OK {name}")
+
+    def load_fluidsynth() -> None:
+        from openpiano.core.fluidsynth_loader import (
+            configure_dll_search_paths,
+            ensure_fluidsynth_loaded,
+        )
+
+        configure_dll_search_paths()
+        module, error = ensure_fluidsynth_loaded()
+        if module is None:
+            raise RuntimeError(f"fluidsynth unavailable: {error}")
+
+    check("fluidsynth", load_fluidsynth)
+    check("mido", lambda: importlib.import_module("mido"))
+    check("mido.backends.rtmidi", lambda: importlib.import_module("mido.backends.rtmidi"))
+    check("rtmidi", lambda: importlib.import_module("rtmidi"))
+
+    report = "\n".join(lines)
+    log_path = os.environ.get("OPENPIANO_SELF_CHECK_LOG", "").strip()
+    if log_path:
+        try:
+            Path(log_path).write_text(report + "\n", encoding="utf-8")
+        except OSError:
+            pass
+    try:
+        print(report)
+    except Exception:
+        pass
+    return 0 if ok else 1
+
+
 def main() -> int:
+    if "--self-check" in sys.argv[1:]:
+        return _self_check()
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setOrganizationName(APP_NAME)
@@ -102,9 +159,6 @@ def main() -> int:
         controller = PianoAppController(app, icon_path=icon_path, startup_status=splash.set_status)
         splash.close()
         controller.run()
-        from PySide6.QtCore import QTimer
-        from openpiano.ui.update_dialog import show_update_completion
-        QTimer.singleShot(0, controller.window, lambda: show_update_completion(controller.window))
         try:
             return app.exec()
         except KeyboardInterrupt:
@@ -117,8 +171,6 @@ def main() -> int:
             controller.shutdown()
             controller.wait_for_audio_shutdown()
         instance_guard.release()
-        from openpiano.update_handoff import commit_pending_update
-        commit_pending_update()
 
 
 if __name__ == "__main__":

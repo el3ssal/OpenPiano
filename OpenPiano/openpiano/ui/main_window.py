@@ -7,7 +7,6 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
-from .update_dialog import get_update_dialog, ask_update_install_preference, ask_update_handoff
 from shiboken6 import isValid
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QSize, Qt, Signal, QTimer
@@ -62,7 +61,6 @@ from openpiano.ui.modal_utils import (
     apply_dialog_button_cursors as apply_dialog_button_cursors_util,
     clear_override_cursors as clear_override_cursors_util,
     message_box_stylesheet as message_box_stylesheet_util,
-    update_progress_stylesheet as update_progress_stylesheet_util,
 )
 from openpiano.ui.panel_drawer import PanelDrawerState
 from openpiano.ui.panel_sections import (
@@ -128,8 +126,6 @@ class MainWindow(QMainWindow):
     pianoStyleChanged = Signal(str)
     animationSpeedChanged = Signal(str)
     keyColorChanged = Signal(str, str)
-    autoCheckUpdatesChanged = Signal(bool)
-    checkUpdatesNowRequested = Signal()
     settingsToggled = Signal(bool)
     controlsToggled = Signal(bool)
     statsToggled = Signal(bool)
@@ -144,12 +140,13 @@ class MainWindow(QMainWindow):
     tutorialSkipRequested = Signal()
     tutorialFinishRequested = Signal()
     websiteRequested = Signal()
-    donateRequested = Signal()
+    releasesRequested = Signal()
     resetDefaultsRequested = Signal()
     pianoDownloadRequested = Signal()
+    addSoundRequested = Signal()
+    soundFilesDropped = Signal(list)
     pianoDownloadCanceled = Signal()
     resetKeyColorsRequested = Signal()
-    updateProgressCanceled = Signal()
 
     def __init__(self, theme: ThemePalette, icon_path: Path | None = None) -> None:
         super().__init__()
@@ -195,7 +192,6 @@ class MainWindow(QMainWindow):
         self._global_event_filter_installed = False
         self._pending_midi_input_devices: tuple[list[str], str] | None = None
         self._last_stylesheet = ""
-        self._update_progress_dialog: QDialog | None = None
         self._key_color_values: dict[str, str] = {
             "white_key": "",
             "white_key_pressed": "",
@@ -203,13 +199,14 @@ class MainWindow(QMainWindow):
             "black_key_pressed": "",
         }
         self.setWindowTitle(APP_NAME)
-        self.setWindowFlag(Qt.WindowMaximizeButtonHint, False)
+        # Normal resizable/maximizable window (fork change: upstream locked
+        # the size with WindowMaximizeButtonHint=False + fixed-size hint).
+        self.setWindowFlag(Qt.WindowMaximizeButtonHint, True)
         self._icon_path = icon_path
-        if hasattr(Qt, "MSWindowsFixedSizeDialogHint"):
-            self.setWindowFlag(Qt.MSWindowsFixedSizeDialogHint, True)
         if icon_path is not None and icon_path.exists():
             self.setWindowIcon(QIcon(str(icon_path)))
 
+        self.setAcceptDrops(True)
         self._build_ui()
         self._set_interaction_cursors()
         self._install_wheel_guards()
@@ -229,7 +226,8 @@ class MainWindow(QMainWindow):
         self._outer_layout = outer
 
         self.piano_widget = PianoWidget(self.theme, root)
-        outer.addWidget(self.piano_widget, 0, Qt.AlignHCenter)
+        self.piano_widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        outer.addWidget(self.piano_widget, 1)
 
         self.stats_bar = StatsBar(self.theme, root)
         outer.addWidget(self.stats_bar)
@@ -241,7 +239,8 @@ class MainWindow(QMainWindow):
         self.controls_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.controls_scroll.setFrameShape(QFrame.NoFrame)
         self.controls_scroll.setVisible(False)
-        self.controls_scroll.setFixedHeight(90)
+        self.controls_scroll.setMinimumHeight(90)
+        self.controls_scroll.verticalScrollBar().setSingleStep(24)
         outer.addWidget(self.controls_scroll)
 
         self._build_controls_panel()
@@ -259,7 +258,8 @@ class MainWindow(QMainWindow):
         self.settings_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.settings_scroll.setFrameShape(QFrame.NoFrame)
         self.settings_scroll.setVisible(False)
-        self.settings_scroll.setFixedHeight(236)
+        self.settings_scroll.setMinimumHeight(236)
+        self.settings_scroll.verticalScrollBar().setSingleStep(24)
         outer.addWidget(self.settings_scroll)
 
         self._build_settings_panel()
@@ -299,12 +299,12 @@ class MainWindow(QMainWindow):
             on_value_changed=self._on_volume_value_changed,
         )
         self.volume_slider.setToolTip(
-            "100% is the normal playing level. Higher levels add boost; excessive peaks are limited."
+            "How loud the piano is. 100% is the normal level; higher adds boost."
         )
         self.velocity_slider, self.velocity_value = self._add_labeled_slider_row(
             self.sound_card,
             sound_layout,
-            label_text="Velocity",
+            label_text="Note strength",
             slider_object_name="velocitySlider",
             slider_range=(1, 127),
             slider_value=100,
@@ -314,7 +314,7 @@ class MainWindow(QMainWindow):
         self.transpose_slider, self.transpose_value = self._add_labeled_slider_row(
             self.sound_card,
             sound_layout,
-            label_text="Transpose",
+            label_text="Pitch shift",
             slider_object_name="transposeSlider",
             slider_range=(-21, 21),
             slider_value=0,
@@ -324,7 +324,7 @@ class MainWindow(QMainWindow):
         self.sustain_slider, self.sustain_value = self._add_labeled_slider_row(
             self.sound_card,
             sound_layout,
-            label_text="Sustain %",
+            label_text="Sustain (ring-out)",
             slider_object_name="sustainSlider",
             slider_range=(0, 100),
             slider_value=100,
@@ -334,12 +334,26 @@ class MainWindow(QMainWindow):
         self.sustain_fade_slider, self.sustain_fade_value = self._add_labeled_slider_row(
             self.sound_card,
             sound_layout,
-            label_text="Sustain Fade",
+            label_text="Sustain fade",
             slider_object_name="sustainFadeSlider",
             slider_range=(0, 100),
             slider_value=0,
             value_text="0%",
             on_value_changed=self._on_sustain_fade_changed,
+        )
+        self.velocity_slider.setToolTip(
+            "How hard each key is pressed. Higher = louder and brighter notes. "
+            "This is the strength used for your computer keyboard and mouse."
+        )
+        self.transpose_slider.setToolTip(
+            "Shifts every note up or down. 0 is normal; +12 sounds one octave higher."
+        )
+        self.sustain_slider.setToolTip(
+            "How long notes keep ringing after you release the key, like holding "
+            "a piano pedal. 100% rings the longest."
+        )
+        self.sustain_fade_slider.setToolTip(
+            "How quickly ringing notes fade away. Higher = notes die out faster."
         )
 
         self.keyboard_card, keyboard_layout = self._create_section_card("Keyboard", self.settings_body)
@@ -364,6 +378,8 @@ class MainWindow(QMainWindow):
             mode_holder_layout.addWidget(button)
             self.mode_group.addButton(button)
             button.clicked.connect(lambda checked, m=mode: self._on_mode_clicked(checked, m))
+        self.mode_61_btn.setToolTip("61 keys: a smaller piano that fits most computer keyboards. Good for beginners.")
+        self.mode_88_btn.setToolTip("88 keys: a full piano. Extra notes use Ctrl + letter keys.")
         mode_row.addWidget(mode_label)
         mode_row.addWidget(mode_holder, 1)
         keyboard_layout.addLayout(mode_row)
@@ -376,6 +392,9 @@ class MainWindow(QMainWindow):
         self.hold_space_sustain_checkbox.setObjectName("settingCheckbox")
         self.hold_space_sustain_checkbox.setChecked(False)
         self.hold_space_sustain_checkbox.toggled.connect(self.holdSpaceSustainChanged.emit)
+        self.hold_space_sustain_checkbox.setToolTip(
+            "Hold the Space bar to make notes ring longer, like a piano pedal."
+        )
         sustain_mode_row.addWidget(self.hold_space_sustain_checkbox)
         sustain_mode_row.addStretch(1)
         keyboard_layout.addLayout(sustain_mode_row)
@@ -387,6 +406,7 @@ class MainWindow(QMainWindow):
         self.show_key_labels_checkbox.setObjectName("settingCheckbox")
         self.show_key_labels_checkbox.setChecked(True)
         self.show_key_labels_checkbox.toggled.connect(self.showKeyLabelsChanged.emit)
+        self.show_key_labels_checkbox.setToolTip("Show which computer key plays each piano key.")
         key_label_row.addWidget(self.show_key_labels_checkbox)
         key_label_row.addStretch(1)
         keyboard_layout.addLayout(key_label_row)
@@ -398,6 +418,7 @@ class MainWindow(QMainWindow):
         self.show_note_labels_checkbox.setObjectName("settingCheckbox")
         self.show_note_labels_checkbox.setChecked(False)
         self.show_note_labels_checkbox.toggled.connect(self.showNoteLabelsChanged.emit)
+        self.show_note_labels_checkbox.setToolTip("Show note names (C, D, E…) on the piano keys.")
         note_label_row.addWidget(self.show_note_labels_checkbox)
         note_label_row.addStretch(1)
         keyboard_layout.addLayout(note_label_row)
@@ -527,20 +548,19 @@ class MainWindow(QMainWindow):
         colors_row.addStretch(1)
         interface_layout.addLayout(colors_row)
 
-        self.settings_updates_card, updates_layout = self._create_section_card("Updates", self.settings_body)
+        self.settings_updates_card, updates_layout = self._create_section_card("Version", self.settings_body)
         self.version_label = add_version_to_header(self.settings_updates_card, updates_layout, APP_VERSION)
         layout.addWidget(self.settings_updates_card)
         updates_row = QHBoxLayout()
         self._configure_settings_row(updates_row)
-        self.auto_updates_checkbox = QCheckBox("Automatic updates", self.settings_updates_card)
-        self.auto_updates_checkbox.setObjectName("settingCheckbox")
-        self.auto_updates_checkbox.setChecked(True)
-        self.auto_updates_checkbox.toggled.connect(self.autoCheckUpdatesChanged.emit)
-        updates_row.addWidget(self.auto_updates_checkbox)
-        self.check_updates_button = QPushButton("Check for updates now", self.settings_updates_card)
-        self.check_updates_button.setObjectName("actionButton")
-        self.check_updates_button.clicked.connect(self.checkUpdatesNowRequested.emit)
-        updates_row.addWidget(self.check_updates_button)
+        self.releases_button = QPushButton("Get new versions on GitHub", self.settings_updates_card)
+        self.releases_button.setObjectName("actionButton")
+        self.releases_button.setToolTip(
+            "Open the OpenPiano releases page on GitHub in your browser. "
+            "New versions are published there; the app never updates itself."
+        )
+        self.releases_button.clicked.connect(self.releasesRequested.emit)
+        updates_row.addWidget(self.releases_button)
         updates_row.addStretch(1)
         updates_layout.addLayout(updates_row)
 
@@ -549,7 +569,17 @@ class MainWindow(QMainWindow):
         self.reset_defaults_button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.reset_defaults_button.clicked.connect(self._on_reset_defaults_clicked)
         layout.addWidget(self.reset_defaults_button)
-        self.piano_download_button = QPushButton("Download Hi-Fi D-274 Piano (~400 MB)", self.settings_body)
+        self.add_sound_button = QPushButton("Add a sound…  (.sf2 / .sf3 file)", self.settings_body)
+        self.add_sound_button.setObjectName("actionButton")
+        self.add_sound_button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.add_sound_button.setToolTip(
+            "Pick a SoundFont file (.sf2 or .sf3) from your computer. It is copied "
+            "into OpenPiano's sounds folder and appears in the Instrument list. "
+            "You can also drag and drop the file onto this window."
+        )
+        self.add_sound_button.clicked.connect(self.addSoundRequested.emit)
+        layout.addWidget(self.add_sound_button)
+        self.piano_download_button = QPushButton("Download Steinway D-274 Piano (~400 MB)", self.settings_body)
         self.piano_download_button.setObjectName("actionButton")
         self.piano_download_button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.piano_download_button.clicked.connect(self.pianoDownloadRequested.emit)
@@ -563,18 +593,19 @@ class MainWindow(QMainWindow):
         self, *, available: bool, busy: bool = False, status: str = "", installed: bool = False,
         cancelling: bool = False, progress_percent: int | None = None,
     ) -> None:
-        download_text = "Downloading Hi-Fi D-274 Piano…"
+        download_text = "Downloading Steinway D-274 Piano…"
         if progress_percent is not None:
-            download_text = f"Downloading Hi-Fi D-274 Piano: {max(0, min(100, int(progress_percent)))}%"
+            download_text = f"Downloading Steinway D-274 Piano: {max(0, min(100, int(progress_percent)))}%"
         self.piano_download_button.setText(
-            "Hi-Fi D-274 Piano Installed" if installed else
-            download_text if busy else "Download Hi-Fi D-274 Piano (~400 MB)"
+            "Steinway D-274 Piano Installed ✓" if installed else
+            download_text if busy else "Download Steinway D-274 Piano (~400 MB)"
         )
         self.piano_download_button.setEnabled(available and not busy and not installed)
         self.piano_download_button.setToolTip(
-            "Steinway D-274 Grand Piano SoundFont. Full stereo recordings with 16 velocity layers. "
-            "396 MB download; approximately 2.5 GB of decoded sample data."
-            if available or installed else "The Hi-Fi D-274 download will be available when the SoundFont is released."
+            "A realistic grand-piano sound recorded from a Steinway D-274. "
+            "Downloads once (~400 MB), then works offline. After downloading, "
+            "choose it in Controls > Instrument."
+            if available or installed else "The Steinway D-274 download is not available right now."
         )
         self.piano_download_button.setAccessibleDescription(status)
 
@@ -609,6 +640,9 @@ class MainWindow(QMainWindow):
         self.instrument_combo = ChevronComboBox(self.controls_card)
         self.instrument_combo.setObjectName("instrumentCombo")
         self.instrument_combo.currentIndexChanged.connect(self._on_instrument_index_changed)
+        self.instrument_combo.setToolTip(
+            "Choose the piano sound. Add your own sounds in Settings > Add a sound."
+        )
 
         bank_label = QLabel("Bank", self.controls_card)
         bank_label.setObjectName("settingLabel")
@@ -616,6 +650,7 @@ class MainWindow(QMainWindow):
         self.bank_combo = ChevronComboBox(self.controls_card)
         self.bank_combo.setObjectName("bankCombo")
         self.bank_combo.currentIndexChanged.connect(self._on_bank_index_changed)
+        self.bank_combo.setToolTip("Advanced: sound group inside the selected sound file. Usually leave as is.")
         self.family_combo = ChevronComboBox(self.controls_card)
         self.family_combo.setObjectName("familyCombo")
         self.family_combo.setAccessibleName("Instrument bank")
@@ -628,12 +663,17 @@ class MainWindow(QMainWindow):
         self.preset_combo = ChevronComboBox(self.controls_card)
         self.preset_combo.setObjectName("presetCombo")
         self.preset_combo.currentIndexChanged.connect(self._on_preset_index_changed)
+        self.preset_combo.setToolTip("The exact instrument sound inside the selected sound file.")
 
         midi_label = QLabel("MIDI In", self.controls_card)
         midi_label.setObjectName("settingLabel")
         self.midi_input_combo = ChevronComboBox(self.controls_card)
         self.midi_input_combo.setObjectName("midiInputCombo")
         self.midi_input_combo.currentIndexChanged.connect(self._on_midi_input_index_changed)
+        self.midi_input_combo.setToolTip(
+            "Optional: play from an external MIDI keyboard. Not needed if you "
+            "play with your computer keyboard."
+        )
         self.midi_input_combo.popupAboutToShow.connect(self.midiInputDropdownOpened.emit)
         self.midi_input_combo.popupClosed.connect(self._schedule_pending_midi_input_devices)
         self.recording_toggle_button = QPushButton("Start Recording", self.controls_card)
@@ -641,6 +681,7 @@ class MainWindow(QMainWindow):
         self.recording_toggle_button.setCheckable(True)
         self.recording_toggle_button.setMinimumWidth(self._sp(110))
         self.recording_toggle_button.toggled.connect(self.recordingToggled.emit)
+        self.recording_toggle_button.setToolTip("Record what you play, then save it as MIDI or WAV audio.")
 
         self.recording_timer_label = QLabel("00:00", self.controls_card)
         self.recording_timer_label.setObjectName("recordingTimer")
@@ -651,10 +692,12 @@ class MainWindow(QMainWindow):
         self.save_recording_button.setMinimumWidth(self._sp(124))
         self.save_recording_button.setEnabled(False)
         self.save_recording_button.clicked.connect(self.saveRecordingRequested.emit)
+        self.save_recording_button.setToolTip("Save your recording: .mid to edit the notes later, .wav for audio.")
 
         self.all_notes_off_button = QPushButton("All Notes OFF", self.controls_card)
         self.all_notes_off_button.setObjectName("actionButton")
         self.all_notes_off_button.clicked.connect(self.allNotesOffRequested.emit)
+        self.all_notes_off_button.setToolTip("Silence every note right now (use if a note gets stuck).")
 
         self.controls_actions = QWidget(self.controls_card)
         actions_layout = QHBoxLayout(self.controls_actions)
@@ -920,9 +963,6 @@ class MainWindow(QMainWindow):
         self.website_button = FooterButton("", self.footer_bar)
         self.website_button.setObjectName("footerIcon")
         self.website_button.clicked.connect(self.websiteRequested.emit)
-        self.donate_button = FooterButton("Donate", self.footer_bar)
-        self.donate_button.setObjectName("footerDonate")
-        self.donate_button.clicked.connect(self.donateRequested.emit)
 
         for button in (
             self.settings_toggle_button,
@@ -930,7 +970,6 @@ class MainWindow(QMainWindow):
             self.controls_toggle_button,
             self.tutorial_button,
             self.website_button,
-            self.donate_button,
         ):
             button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
             button.setFlat(True)
@@ -942,14 +981,13 @@ class MainWindow(QMainWindow):
             (self.controls_toggle_button, "Controls", "Show controls"),
             (self.stats_toggle_button, "Stats", "Hide stats"),
             (self.website_button, "Official website", "Open the OpenPiano website in your browser"),
-            (self.tutorial_button, "Tutorial", "Start the guided tutorial"),
-            (self.donate_button, "Donate", "Support Justagwas with an optional donation in your browser"),
+            (self.tutorial_button, "Tutorial", "New here? Start the short guided tour"),
         ):
             describe_footer_button(button, name, description)
         footer_buttons = (
             self.theme_toggle_button, self.pin_toggle_button, self.settings_toggle_button,
             self.controls_toggle_button, self.stats_toggle_button,
-            self.website_button, self.tutorial_button, self.donate_button,
+            self.website_button, self.tutorial_button,
         )
         for previous, following in zip(footer_buttons, footer_buttons[1:]):
             QWidget.setTabOrder(previous, following)
@@ -962,7 +1000,6 @@ class MainWindow(QMainWindow):
         row.addStretch(1)
         row.addWidget(self.website_button, 0, Qt.AlignRight)
         row.addWidget(self.tutorial_button, 0, Qt.AlignRight)
-        row.addWidget(self.donate_button, 0, Qt.AlignRight)
 
         outer.addWidget(self.footer_bar, 0)
 
@@ -982,8 +1019,6 @@ class MainWindow(QMainWindow):
         ):
             button.setIconSize(QSize(size, size))
             button.setIcon(build_footer_icon(name, self.theme.text_primary, size, checked_color=accent))
-        self.donate_button.setIconSize(QSize(size, size))
-        self.donate_button.setIcon(build_footer_icon("heart", accent, size))
 
     def _build_pin_icon(self, pinned: bool) -> QIcon:
         if not hasattr(self, "pin_toggle_button"):
@@ -1172,16 +1207,21 @@ class MainWindow(QMainWindow):
         return isinstance(watched, (QPushButton, QComboBox, QSlider, QCheckBox, QAbstractItemView))
 
     @staticmethod
-    def _scroll_area_by_wheel(scroll_area: QScrollArea, delta_y: int) -> None:
-        if delta_y == 0:
-            return
+    def _scroll_area_by_wheel(scroll_area: QScrollArea, delta_y: int, pixel_y: int = 0) -> None:
         bar: QScrollBar = scroll_area.verticalScrollBar()
         if bar.maximum() <= bar.minimum():
             return
-        notches = int(delta_y / 120)
-        if notches == 0:
-            notches = 1 if delta_y > 0 else -1
-        amount = notches * bar.singleStep() * 3
+        if pixel_y:
+            # Trackpads report smooth pixel deltas; follow them 1:1.
+            amount = int(pixel_y)
+        elif delta_y:
+            # One wheel notch (120 units) moves two calm steps, not a page.
+            notches = delta_y / 120.0
+            amount = int(round(notches * max(12, bar.singleStep()) * 2))
+            if amount == 0:
+                amount = 1 if delta_y > 0 else -1
+        else:
+            return
         bar.setValue(bar.value() - amount)
 
     def eventFilter(self, watched, event):                          
@@ -1250,10 +1290,13 @@ class MainWindow(QMainWindow):
         if event_type == QEvent.Wheel:
             if wheel_popup_target:
                 return super().eventFilter(watched, event)
-            if self._is_settings_descendant(watched):
-                self._scroll_area_by_wheel(self.settings_scroll, event.angleDelta().y())
-                event.accept()
-                return True
+            for scroll_area in (self.settings_scroll, self.controls_scroll):
+                if is_descendant_of(watched, scroll_area):
+                    self._scroll_area_by_wheel(
+                        scroll_area, event.angleDelta().y(), event.pixelDelta().y()
+                    )
+                    event.accept()
+                    return True
             if self._is_interactive_control(watched):
                 event.accept()
                 return True
@@ -1301,8 +1344,10 @@ class MainWindow(QMainWindow):
         footer_font = max(8, int(round(10.2 * self._ui_scale)))
         combo_height = self._sp(24)
         slider_min_h = max(16, self._sp(24))
-        self.settings_scroll.setFixedHeight(self._sp(236))
-        self.controls_scroll.setFixedHeight(self._sp(90))
+        self.settings_scroll.setMinimumHeight(self._sp(236))
+        self.controls_scroll.setMinimumHeight(self._sp(90))
+        for scroll_area in (self.settings_scroll, self.controls_scroll):
+            scroll_area.verticalScrollBar().setSingleStep(max(12, self._sp(24)))
         self.panel_divider.setFixedHeight(max(1, self._sp(1)))
         dot_size = max(12, self._sp(14))
         dot_radius = dot_size // 2
@@ -1680,8 +1725,7 @@ class MainWindow(QMainWindow):
         self._effects_previous_window_flags = None
         if flags is None:
             self.setWindowFlag(Qt.FramelessWindowHint, False)
-            if hasattr(Qt, "MSWindowsFixedSizeDialogHint"):
-                self.setWindowFlag(Qt.MSWindowsFixedSizeDialogHint, True)
+            self.setWindowFlag(Qt.WindowMaximizeButtonHint, True)
         else:
             self.setWindowFlags(flags)
         self.setWindowFlag(Qt.WindowStaysOnTopHint, self._window_pinned)
@@ -1800,8 +1844,8 @@ class MainWindow(QMainWindow):
 
         self._outer_layout.setContentsMargins(14, 14, 14, self._sp(6))
         self._outer_layout.setSpacing(10)
-        self._outer_layout.setAlignment(self.piano_widget, Qt.AlignHCenter)
-        self.piano_widget.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Preferred)
+        self._outer_layout.setAlignment(self.piano_widget, Qt.AlignmentFlag(0))
+        self.piano_widget.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         previous_geometry = self._set_window_resizable_for_effects(False)
         self._set_effects_panels_attached(True)
         self.stats_bar.setVisible(self._stats_visible)
@@ -1811,6 +1855,12 @@ class MainWindow(QMainWindow):
         self._schedule_normal_layout_restoration(previous_geometry)
 
     def refresh_fixed_size(self) -> None:
+        """Fit content without locking the window size.
+
+        Upstream pinned the window with setFixedSize(). The fork keeps a
+        sane minimum, grows the window when a panel needs room, and never
+        shrinks a size the user chose; maximize/resize stay available.
+        """
         if self._effects_layout_active:
             self.centralWidget().layout().activate()
             if self.isVisible():
@@ -1822,14 +1872,25 @@ class MainWindow(QMainWindow):
             self._position_effects_overlays()
             return
         self.centralWidget().layout().activate()
-        self.adjustSize()
-        target_size = self.sizeHint()
+        desired = self.sizeHint()
         named_bank = named_piano_bank(str(self.instrument_combo.currentData(Qt.UserRole) or "")) is not None
         if (self._family_browsing or named_bank) and self._controls_visible:
             margins = self.centralWidget().layout().contentsMargins()
             controls_width = self.controls_body.minimumSizeHint().width()
-            target_size.setWidth(max(target_size.width(), controls_width + margins.left() + margins.right()))
-        self.setFixedSize(target_size)
+            desired.setWidth(max(desired.width(), controls_width + margins.left() + margins.right()))
+        self.setMinimumSize(
+            min(desired.width(), self._sp(780)),
+            min(desired.height(), self._sp(420)),
+        )
+        if not self.isVisible():
+            self.resize(desired)
+        elif not self.isMaximized() and not self.isFullScreen():
+            grown = QSize(
+                max(self.width(), min(desired.width(), self._sp(1600))),
+                max(self.height(), desired.height()),
+            )
+            if grown != self.size():
+                self.resize(grown)
         if self.isVisible():
             self._fit_to_available_screen()
         self._position_recording_indicator()
@@ -1868,37 +1929,22 @@ class MainWindow(QMainWindow):
         return True
 
     def _fit_to_available_screen(self) -> None:
-        if self._fitting_to_screen:
+        if self._fitting_to_screen or self.isFullScreen() or self.isMaximized():
             return
         available = self._available_geometry_for_window()
         if available.isEmpty():
             return
         frame = self.frameGeometry()
-        width_margin = max(24, frame.width() - self.width() + 8)
-        height_margin = max(24, frame.height() - self.height() + 8)
-        max_width = max(1, available.width() - width_margin)
-        max_height = max(1, available.height() - height_margin)
-        initial_scale = self._ui_scale
-        self._fitting_to_screen = True
-        try:
-            for _ in range(self._ui_scale_steps + 1):
-                current_size = self.sizeHint() if self._effects_layout_active else self.size()
-                if current_size.width() <= max_width and current_size.height() <= max_height:
-                    break
-                if self._ui_scale <= UI_SCALE_MIN + 0.001:
-                    break
-                ratio = min(max_width / max(1, current_size.width()),
-                            max_height / max(1, current_size.height()))
-                steps = int((self._ui_scale * ratio - UI_SCALE_MIN) / UI_SCALE_STEP)
-                fitted_scale = round(max(UI_SCALE_MIN, min(
-                    UI_SCALE_MIN + max(0, steps) * UI_SCALE_STEP,
-                    self._ui_scale - UI_SCALE_STEP)), 2)
-                self.set_ui_scale(fitted_scale)
-                self.refresh_fixed_size()
-            if abs(self._ui_scale - initial_scale) >= 0.001:
-                self.uiScaleChanged.emit(self._ui_scale)
-        finally:
-            self._fitting_to_screen = False
+        width_margin = max(0, frame.width() - self.width())
+        height_margin = max(0, frame.height() - self.height())
+        max_width = max(self.minimumWidth(), available.width() - width_margin)
+        max_height = max(self.minimumHeight(), available.height() - height_margin)
+        if self.width() > max_width or self.height() > max_height:
+            self._fitting_to_screen = True
+            try:
+                self.resize(min(self.width(), max_width), min(self.height(), max_height))
+            finally:
+                self._fitting_to_screen = False
 
     def center_on_screen(self) -> None:
         self.refresh_fixed_size()
@@ -1923,7 +1969,7 @@ class MainWindow(QMainWindow):
         if not self.move_to_saved_position_if_visible(x, y):
             self.center_on_screen()
 
-    def show_at_position_or_centered(self, x: int | None, y: int | None) -> None:
+    def show_at_position_or_centered(self, x: int | None, y: int | None, width: int | None = None, height: int | None = None, maximized: bool = False) -> None:
         if self._effects_layout_active:
             previous = self._effects_previous_geometry
             if previous is not None and not previous.isEmpty() and x is not None and y is not None:
@@ -1945,8 +1991,40 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(0, self, lambda: self._apply_windows_borderless_frame(True))
             QTimer.singleShot(0, self, self._position_effects_overlays)
             return
-        self.show()
-        QTimer.singleShot(0, self, lambda: self._restore_position_or_center(x, y))
+        if width and height:
+            self.resize(max(self.minimumWidth(), int(width)), max(self.minimumHeight(), int(height)))
+        if maximized:
+            self.showMaximized()
+        else:
+            self.show()
+        if not maximized:
+            QTimer.singleShot(0, self, lambda: self._restore_position_or_center(x, y))
+
+    @staticmethod
+    def _dropped_sound_paths(event) -> list[str]:
+        mime = event.mimeData()
+        if mime is None or not mime.hasUrls():
+            return []
+        paths = []
+        for url in mime.urls():
+            local = url.toLocalFile()
+            if local and Path(local).suffix.lower() in (".sf2", ".sf3"):
+                paths.append(local)
+        return paths
+
+    def dragEnterEvent(self, event) -> None:
+        if self._dropped_sound_paths(event):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dropEvent(self, event) -> None:
+        paths = self._dropped_sound_paths(event)
+        if paths:
+            event.acceptProposedAction()
+            self.soundFilesDropped.emit(paths)
+        else:
+            event.ignore()
 
     def resizeEvent(self, event) -> None:                          
         super().resizeEvent(event)
@@ -2254,31 +2332,10 @@ class MainWindow(QMainWindow):
             buttons=QMessageBox.Retry | QMessageBox.Close, default_button=QMessageBox.Close)
         return response == QMessageBox.Retry
 
-    def ask_update_install_preference(self, *, latest_version: str, details_text: str = "", install_supported: bool = True) -> tuple[bool, bool]:
-        return ask_update_install_preference(self, latest_version=latest_version, details_text=details_text, install_supported=install_supported)
 
-    def ask_update_handoff(self, *, version: str, default_restart: bool = True, requires_elevation: bool = False) -> tuple[bool, bool]:
-        return ask_update_handoff(self, version=version, default_restart=default_restart, requires_elevation=requires_elevation)
 
-    def show_update_progress(self, title: str, text: str, *, allow_cancel: bool = True) -> None:
-        dialog = get_update_dialog(self)
-        if not getattr(dialog, "_openpiano_cancel_connected", False):
-            dialog.canceled.connect(self.updateProgressCanceled.emit)
-            dialog._openpiano_cancel_connected = True
-        self._update_progress_dialog = dialog
-        dialog.set_progress(0, text)
-        dialog.set_cancel_enabled(allow_cancel)
-        dialog.show()
 
-    def set_update_progress(self, value: int, text: str = "") -> None:
-        if self._update_progress_dialog is not None:
-            self._update_progress_dialog.set_progress(value, text)
 
-    def close_update_progress(self) -> None:
-        dialog = self._update_progress_dialog
-        self._update_progress_dialog = None
-        if dialog is not None:
-            dialog.hide()
 
     def _apply_windows_title_bar_theme(self, target: QWidget | None = None) -> None:
         if sys.platform != "win32":
@@ -2606,10 +2663,6 @@ class MainWindow(QMainWindow):
                 break
         self.anim_speed_combo.blockSignals(False)
 
-    def set_auto_check_updates(self, enabled: bool) -> None:
-        self.auto_updates_checkbox.blockSignals(True)
-        self.auto_updates_checkbox.setChecked(bool(enabled))
-        self.auto_updates_checkbox.blockSignals(False)
 
     def _readable_text_color(self, background: str) -> str:
         color = QColor(background)

@@ -1,0 +1,141 @@
+name: Build Windows installer and portable
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "ahmed/**"]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r OpenPiano/requirements.txt
+          python -m pip install "pyinstaller==6.11.1"
+
+      - name: Compile check and offscreen import smoke
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python -m compileall -q OpenPiano/OpenPiano.py OpenPiano/openpiano
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location OpenPiano
+          python -c "from PySide6.QtWidgets import QApplication; app = QApplication([]); from openpiano.ui.main_window import MainWindow; from openpiano.core.theme import get_theme; w = MainWindow(theme=get_theme('dark')); w.resize(1100, 700); w.show(); app.processEvents(); assert w.windowFlags() & __import__('PySide6.QtCore', fromlist=['Qt']).Qt.WindowMaximizeButtonHint; print('smoke ok', w.size().width(), w.size().height())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+
+      - name: Determine version
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like "refs/tags/v*") {
+            $version = $env:GITHUB_REF_NAME.TrimStart("v")
+          } else {
+            $match = Select-String -Path OpenPiano/openpiano/core/config.py -Pattern 'APP_VERSION = "([^"]+)"'
+            $version = $match.Matches[0].Groups[1].Value
+          }
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Version: $version"
+
+      - name: Download bundled default piano (YDP Grand Piano, CC BY 3.0)
+        shell: pwsh
+        run: |
+          $url = "https://freepats.zenvoid.org/Piano/YDP-GrandPiano/YDP-GrandPiano-SF2-20160804.tar.bz2"
+          $archiveSha = "d243dc3e182a60df2a16e92828c1821cf3eb5748b45e2e2bdcfa9cf7af056026"
+          $sf2Sha = "8757076aecf80abdad1e8f8f6168370399b06f94481796986e6e75ceca09ad21"
+          Invoke-WebRequest -Uri $url -OutFile ydp.tar.bz2
+          if ((Get-FileHash ydp.tar.bz2 -Algorithm SHA256).Hash.ToLower() -ne $archiveSha) { throw "YDP archive SHA-256 mismatch" }
+          tar -xjf ydp.tar.bz2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $src = "YDP-GrandPiano-SF2-20160804/YDP-GrandPiano-20160804.sf2"
+          if ((Get-FileHash $src -Algorithm SHA256).Hash.ToLower() -ne $sf2Sha) { throw "YDP SF2 SHA-256 mismatch" }
+          Copy-Item $src "OpenPiano/soundfonts/GrandPiano.sf2"
+          if (-not (Test-Path "OpenPiano/soundfonts/GrandPiano.sf2")) { throw "GrandPiano.sf2 missing after copy" }
+          Get-ChildItem OpenPiano/soundfonts | Format-Table Name, Length
+      - name: Build app bundle (PyInstaller, onedir)
+        shell: pwsh
+        run: |
+          $extra = @()
+          if (Test-Path "OpenPiano/soundfonts") {
+            $extra += @("--add-data", "OpenPiano/soundfonts;soundfonts")
+          } else {
+            Write-Warning "OpenPiano/soundfonts not in repo: bundle ships without built-in sounds; users add sounds in-app or download the Steinway D-274."
+          }
+          python -m PyInstaller --noconfirm --clean --windowed --onedir `
+            --name OpenPiano `
+            --icon OpenPiano/icon.ico `
+            --paths OpenPiano `
+            --add-data "OpenPiano/icon.ico;." `
+            --add-binary "OpenPiano/third_party/fluidsynth/bin/*.dll;third_party/fluidsynth/bin" `
+            --hidden-import fluidsynth `
+            --hidden-import mido `
+            --hidden-import mido.backends.rtmidi `
+            --hidden-import rtmidi `
+            @extra `
+            OpenPiano/OpenPiano.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The frozen app also looks for DLLs next to the exe (fluidsynth/)
+          # and for icon.ico next to the exe; satisfy both layouts.
+          New-Item -ItemType Directory -Force dist/OpenPiano/fluidsynth | Out-Null
+          Copy-Item OpenPiano/third_party/fluidsynth/bin/*.dll dist/OpenPiano/fluidsynth/
+          Copy-Item OpenPiano/icon.ico dist/OpenPiano/
+          Copy-Item LICENSE dist/OpenPiano/
+          Get-ChildItem dist/OpenPiano | Format-Table Name, Length
+
+      - name: Frozen bundle self-check (fluidsynth/mido/rtmidi present)
+        shell: pwsh
+        run: |
+          $env:OPENPIANO_SELF_CHECK_LOG = "$PWD/self-check.log"
+          $proc = Start-Process -FilePath "dist/OpenPiano/OpenPiano.exe" -ArgumentList "--self-check" -Wait -PassThru
+          if (Test-Path $env:OPENPIANO_SELF_CHECK_LOG) { Get-Content $env:OPENPIANO_SELF_CHECK_LOG }
+          if ($proc.ExitCode -ne 0) { throw "Frozen bundle self-check failed with exit code $($proc.ExitCode)" }
+
+      - name: Portable zip
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist/OpenPiano/* -DestinationPath "OpenPiano-${{ steps.version.outputs.version }}-portable.zip" -Force
+
+      - name: Build Inno Setup installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found" }
+          & $iscc "/DMyAppVersion=${{ steps.version.outputs.version }}" installer/OpenPiano.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist-installer | Format-Table Name, Length
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenPiano-windows-${{ steps.version.outputs.version }}
+          path: |
+            dist-installer/*.exe
+            OpenPiano-*-portable.zip
+          if-no-files-found: error
+
+      - name: Attach to GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist-installer/*.exe
+            OpenPiano-*-portable.zip
+          generate_release_notes: true

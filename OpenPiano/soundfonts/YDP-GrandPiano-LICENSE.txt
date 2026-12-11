@@ -1,0 +1,30 @@
+Bundled default piano sound: YDP Grand Piano
+=============================================
+
+The file GrandPiano.sf2 bundled with this application is the
+"YDP Grand Piano" SoundFont (release 2016-08-04), built from the
+Zenph Studios Yamaha Disklavier Pro Piano Multisamples for OLPC.
+The SoundFont and modifications to the original samples were produced
+by Roberto Gordo Saez (roberto@zenvoid.org) for the FreePats project.
+
+Source: https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html
+Download: https://freepats.zenvoid.org/Piano/YDP-GrandPiano/YDP-GrandPiano-SF2-20160804.tar.bz2
+SHA-256 (archive): d243dc3e182a60df2a16e92828c1821cf3eb5748b45e2e2bdcfa9cf7af056026
+SHA-256 (GrandPiano.sf2, renamed from YDP-GrandPiano-20160804.sf2,
+samples unchanged): 8757076aecf80abdad1e8f8f6168370399b06f94481796986e6e75ceca09ad21
+
+License: Creative Commons Attribution 3.0 (CC BY 3.0)
+https://creativecommons.org/licenses/by/3.0/
+
+You are free to share (copy and redistribute the material in any
+medium or format) and adapt (remix, transform, and build upon the
+material) for any purpose, even commercially, as long as you give
+appropriate credit, provide a link to the license, and indicate if
+changes were made. The only change made here is the file name
+(GrandPiano.sf2) so the app selects it as its default piano; the
+samples are unchanged.
+
+Original samples: Zenph Studios Yamaha Disklavier Pro Piano
+Multisamples for OLPC, performed/recorded by Dr. Mikhail Krishtal
+and team at Zenph Studios, donated to the OLPC sound sample library
+and offered under a CC-BY license.

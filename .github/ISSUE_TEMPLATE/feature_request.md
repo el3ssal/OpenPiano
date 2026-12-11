@@ -3,7 +3,7 @@ name: Feature request
 about: Suggest an improvement for OpenPiano
 title: "[Feature]: "
 labels: enhancement
-assignees: Justagwas
+assignees: el3ssal
 ---
 
 ## Problem

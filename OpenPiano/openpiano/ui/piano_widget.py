@@ -177,12 +177,14 @@ class PianoWidget(QWidget):
         width, height = self._desired_size()
         return QSize(width, height)
 
-    def minimumSizeHint(self) -> QSize:                          
-        width, height = self._desired_size()
+    def minimumSizeHint(self) -> QSize:
         if self._piano_style == "effects":
-            width = 0
-            height = self._white_height() + self._side_margin()
-        return QSize(width, height)
+            return QSize(0, self._white_height() + self._side_margin())
+        # Keys shrink gracefully so the window can be smaller than the
+        # preferred piano width (fork: resizable window).
+        white_count = max(1, self._white_note_count)
+        width = (self._side_margin() * 2) + (white_count * self._sp(12)) + ((white_count - 1) * self._gap())
+        return QSize(width, self._sp(150))
 
     def _desired_size(self) -> tuple[int, int]:
         white_count = max(1, self._white_note_count)
@@ -495,11 +497,15 @@ class PianoWidget(QWidget):
         top = float(self._top_margin())
         left = float(self._side_margin())
 
-        if self._piano_style == "effects":
-            available_width = max(1.0, float(self.width()) - (left * 2.0))
-            total_gaps = gap * max(0, self._white_note_count - 1)
-            white_w = max(1.0, (available_width - total_gaps) / max(1, self._white_note_count))
-            black_w = max(1.0, white_w * (self._black_width() / max(1, self._white_width())))
+        # Keys stretch/shrink with the widget in every style (fork:
+        # resizable window); height follows the widget outside effects.
+        available_width = max(1.0, float(self.width()) - (left * 2.0))
+        total_gaps = gap * max(0, self._white_note_count - 1)
+        white_w = max(1.0, (available_width - total_gaps) / max(1, self._white_note_count))
+        black_w = max(1.0, white_w * (self._black_width() / max(1, self._white_width())))
+        if self._piano_style != "effects" and self.height() > 0:
+            white_h = max(float(self._sp(110)), float(self.height()) - top - float(self._side_margin()))
+            black_h = white_h * (self._black_height() / max(1, self._white_height()))
 
         white_x_by_note: dict[int, float] = {}
         x = left

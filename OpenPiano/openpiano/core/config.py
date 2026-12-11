@@ -6,13 +6,13 @@ from typing import Literal, cast
 from openpiano.core.normalize import clamp_float, quantize_step
 
 APP_NAME = "OpenPiano"
-APP_VERSION = "2.0.2"
-INNO_SETUP_APP_ID = "OpenPianoJustagwas"
-OFFICIAL_WEBSITE_URL = "https://www.justagwas.com/projects/openpiano"
-DONATE_PAGE_URL = "https://www.justagwas.com/donate"
-
-UPDATE_CHECK_MANIFEST_URL = "https://www.justagwas.com/projects/openpiano/latest.json"
-UPDATE_CHECK_SETUP_URL = "https://downloads.justagwas.com/openpiano/OpenPianoSetup.exe"
+APP_VERSION = "2.1.0"  # fork release; based on upstream 2.0.2
+# Fork identity (Ahmed Elassal's fork of Justagwas/OpenPiano): a distinct
+# installer id so this build never upgrades/replaces the upstream install,
+# There is no in-app auto-updater; new versions ship as GitHub
+# Releases on the fork.
+INNO_SETUP_APP_ID = "OpenPianoEl3ssalFork"
+OFFICIAL_WEBSITE_URL = "https://github.com/el3ssal/OpenPiano"
 
 DEFAULT_THEME_MODE: Literal["dark", "light"] = "dark"
 PianoStyle = Literal["premium", "classic", "effects"]
