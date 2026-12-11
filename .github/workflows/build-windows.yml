@@ -52,6 +52,21 @@ jobs:
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           Write-Host "Version: $version"
 
+      - name: Download bundled default piano (YDP Grand Piano, CC BY 3.0)
+        shell: pwsh
+        run: |
+          $url = "https://freepats.zenvoid.org/Piano/YDP-GrandPiano/YDP-GrandPiano-SF2-20160804.tar.bz2"
+          $archiveSha = "d243dc3e182a60df2a16e92828c1821cf3eb5748b45e2e2bdcfa9cf7af056026"
+          $sf2Sha = "8757076aecf80abdad1e8f8f6168370399b06f94481796986e6e75ceca09ad21"
+          Invoke-WebRequest -Uri $url -OutFile ydp.tar.bz2
+          if ((Get-FileHash ydp.tar.bz2 -Algorithm SHA256).Hash.ToLower() -ne $archiveSha) { throw "YDP archive SHA-256 mismatch" }
+          tar -xjf ydp.tar.bz2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $src = "YDP-GrandPiano-SF2-20160804/YDP-GrandPiano-20160804.sf2"
+          if ((Get-FileHash $src -Algorithm SHA256).Hash.ToLower() -ne $sf2Sha) { throw "YDP SF2 SHA-256 mismatch" }
+          Copy-Item $src "OpenPiano/soundfonts/GrandPiano.sf2"
+          if (-not (Test-Path "OpenPiano/soundfonts/GrandPiano.sf2")) { throw "GrandPiano.sf2 missing after copy" }
+          Get-ChildItem OpenPiano/soundfonts | Format-Table Name, Length
       - name: Build app bundle (PyInstaller, onedir)
         shell: pwsh
         run: |
