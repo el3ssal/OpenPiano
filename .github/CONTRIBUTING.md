@@ -23,7 +23,7 @@ Open a bug issue and include:
 - What happened
 - Expected behavior
 - Reproduction steps
-- App version (`v1.x.x`)
+- App version (e.g. `2.1.0`)
 - OS version
 - Screenshots or logs (if available)
 

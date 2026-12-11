@@ -1,10 +1,8 @@
 # Website (GitHub Pages)
 
-Static site for Ahmed Elassal's OpenPiano fork: a single self-contained
-`index.html` (no build step, no external assets, schematic SVG keyboard
-instead of screenshots).
+Static site for Ahmed Elassal's OpenPiano: `index.html` plus
+`favicon.png` and `apple-touch-icon.png` (no build step; schematic SVG
+keyboard instead of screenshots).
 
-To publish (repo owner, once): GitHub repo **Settings → Pages → Build
-and deployment → Source: Deploy from a branch → Branch: `main`,
-folder: `/docs` → Save**. The site then appears at
-https://el3ssal.github.io/OpenPiano/ after a minute or two.
+Published via GitHub Pages from branch `main`, folder `/docs`, at
+https://el3ssal.github.io/OpenPiano/.

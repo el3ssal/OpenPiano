@@ -60,7 +60,9 @@ def _metadata(path: Path):
         size = struct.unpack_from('<I', header, 4)[0] + 8
         if size != path.stat().st_size:
             raise ValueError('Invalid SoundFont length.')
-        def scan(start, end, parent=b''):
+        def scan(start, end, parent=b'', depth=0):
+            if depth > 8:
+                raise ValueError('Invalid SoundFont: lists nested too deeply.')
             nonlocal sample_offset, sample_size
             position = start
             while position + 8 <= end:
@@ -71,7 +73,7 @@ def _metadata(path: Path):
                     if length < 4:
                         raise ValueError('Invalid SoundFont list.')
                     category = stream.read(4)
-                    scan(position+12, position+8+length, category)
+                    scan(position+12, position+8+length, category, depth+1)
                 elif parent in (b'INFO', b'pdta'):
                     if length > 16*1024*1024:
                         raise ValueError('Unexpected SoundFont metadata size.')
@@ -82,9 +84,12 @@ def _metadata(path: Path):
             if position != end:
                 raise ValueError('Invalid SoundFont padding.')
         scan(12, size)
-    if sample_offset is None or sample_size is None or chunks[(b'INFO', b'ifil')][:2] != b'\x03\0':
-        raise ValueError('Expected a compressed SF3 sample payload.')
-    headers = list(_SHDR.iter_unpack(chunks[(b'pdta', b'shdr')]))
+    ifil = chunks.get((b'INFO', b'ifil'), b'')
+    shdr = chunks.get((b'pdta', b'shdr'), b'')
+    if (sample_offset is None or sample_size is None or ifil[:2] != b'\x03\0'
+            or not shdr or len(shdr) % _SHDR.size):
+        raise ValueError('Invalid SoundFont: expected a compressed SF3 sample payload.')
+    headers = list(_SHDR.iter_unpack(shdr))
     return chunks, headers, sample_offset, sample_size
 
 

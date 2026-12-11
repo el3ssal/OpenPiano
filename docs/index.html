@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OpenPiano — play piano with your computer keyboard</title>
-<meta name="description" content="OpenPiano (Ahmed Elassal's fork of Justagwas/OpenPiano): a free, offline Windows piano you play with your computer keyboard. Resizable window, beginner-friendly, realistic SoundFont sounds.">
+<meta name="description" content="OpenPiano by Ahmed Elassal: a free, offline Windows piano you play with your computer keyboard. Resizable window, beginner-friendly, realistic SoundFont sounds.">
+<link rel="canonical" href="https://el3ssal.github.io/OpenPiano/">
+<meta name="theme-color" content="#f7f6f2">
+<meta property="og:type" content="website">
+<meta property="og:title" content="OpenPiano — play piano with your computer keyboard">
+<meta property="og:description" content="OpenPiano by Ahmed Elassal: a free, offline Windows piano you play with your computer keyboard. Resizable window, beginner-friendly, realistic SoundFont sounds.">
+<meta property="og:url" content="https://el3ssal.github.io/OpenPiano/">
+<meta property="og:image" content="https://el3ssal.github.io/OpenPiano/favicon.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
@@ -23,11 +30,12 @@
   }
   h1,h2,h3{font-family:Georgia,"Times New Roman",serif; line-height:1.2; margin:0 0 .4em}
   a{color:var(--indigo)}
+  a:focus-visible,summary:focus-visible{outline:3px solid var(--petrol); outline-offset:2px; border-radius:4px}
   .wrap{max-width:960px; margin:0 auto; padding:0 20px}
   header{padding:28px 0 8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px}
   .brand{font-family:Georgia,serif; font-size:1.35rem; font-weight:700}
   .brand span{color:var(--petrol)}
-  nav a{margin-left:18px; text-decoration:none; color:var(--muted); font-size:.95rem}
+  nav a{padding:6px 2px; margin-left:18px; text-decoration:none; color:var(--muted); font-size:.95rem}
   nav a:hover{color:var(--indigo)}
   .hero{padding:44px 0 20px; text-align:center}
   .hero h1{font-size:clamp(2rem, 8vw, 2.7rem)}
@@ -88,6 +96,7 @@
     </nav>
   </header>
 
+  <main>
   <div class="hero">
     <h1>Play piano with your<br>computer keyboard.</h1>
     <p class="lead">A free Windows piano that works fully offline. No piano
@@ -97,7 +106,7 @@
     <a class="btn btn-ghost" href="#start">I'm a beginner — start here</a>
 
     <div class="keys" aria-hidden="true">
-      <svg viewBox="0 0 760 190" role="img" aria-label="Schematic piano keyboard">
+      <svg viewBox="0 0 760 190">
         <rect x="2" y="2" width="756" height="186" rx="14" fill="#fffefa" stroke="#e6e2d8"/>
         <g fill="#ffffff" stroke="#d8d2c4">
           <rect x="14" y="16" width="50" height="158" rx="5"/><rect x="66" y="16" width="50" height="158" rx="5"/>
@@ -157,6 +166,8 @@
 
   <section id="download">
     <h2>Download</h2>
+    <p><strong>Version 2.1.0</strong> for 64-bit Windows. The installer
+    installs per-user, so no administrator rights are needed.</p>
     <div class="grid">
       <div class="card"><span class="tag">Recommended</span>
         <h3>Installer</h3>
@@ -172,7 +183,8 @@
     <div class="note"><strong>About the SmartScreen warning:</strong> this
     build is not code-signed, so Windows may say the publisher is unknown
     ("Windows protected your PC"). That is expected for unsigned
-    open-source software. Only download from this project's GitHub
+    open-source software. To continue, click <strong>More info</strong>,
+    then <strong>Run anyway</strong>. Only download from this project's GitHub
     Releases page — or build it yourself from source; the build workflow
     in the repo shows every step.</div>
   </section>
@@ -183,7 +195,9 @@
       <div class="card"><span class="tag">Realistic</span>
         <h3>Steinway D-274 grand piano</h3>
         <p>Download it once from inside the app (Settings, ~400 MB), then it
-        works offline forever. Recorded from a real Steinway D-274.</p></div>
+        works offline forever. Recorded from a real Steinway D-274. It is
+        downloaded from the original author's public download service and
+        verified against a pinned SHA-256 before use.</p></div>
       <div class="card"><span class="tag indigo">Your choice</span>
         <h3>Add your own sound</h3>
         <p>Settings → <em>Add a sound</em> picks a SoundFont file
@@ -211,8 +225,9 @@
       <li><strong>Press the keys.</strong> Each piano key shows its computer
       key — try <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd>
       <kbd>G</kbd>. Clicking the piano with the mouse works too.</li>
-      <li><strong>Hold <kbd>Space</kbd></strong> to let notes ring longer,
-      like a piano pedal.</li>
+      <li>Notes <strong>ring by default</strong> after you release a key.
+      Hold <kbd>Space</kbd> to stop them ringing. (Prefer pedal-style?
+      Settings has a "Hold Space for sustain" option that flips this.)</li>
       <li><strong>Take the tour.</strong> The <em>Tutorial</em> button at the
       bottom walks through everything in a minute.</li>
     </ol>
@@ -225,7 +240,9 @@
       keyboard is supported if you ever get one.</p></details>
     <details><summary>Does it work offline?</summary>
       <p>Yes — playing and recording are fully local. Internet is only used
-      if you choose to download the Steinway D-274 sound or open a link.</p></details>
+      if you choose to download the Steinway D-274 sound (from the original
+      author's public download service, verified against a pinned SHA-256)
+      or open a link.</p></details>
     <details><summary>Is there sound on first run?</summary>
       <p>Yes. The included grand piano is the YDP Grand Piano SoundFont
       (Yamaha Disklavier Pro samples by Zenph Studios for OLPC;
@@ -245,6 +262,7 @@
       with a resizable window, calmer scrolling, beginner-friendly wording
       and easy sound adding. Same GPL-3.0 license.</p></details>
   </section>
+  </main>
 
   <footer>
     <p>OpenPiano is originally created by

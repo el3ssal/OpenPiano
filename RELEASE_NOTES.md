@@ -1,7 +1,6 @@
-# OpenPiano 2.1.0 (Ahmed Elassal's fork) — release notes draft
+# OpenPiano 2.1.0 (Ahmed Elassal's fork) — release notes
 
-> Draft for the first fork release. Do not publish until the GitHub
-> Actions Windows build has produced and verified the installer.
+Website: https://el3ssal.github.io/OpenPiano/
 
 Play piano on Windows with your computer keyboard — no piano experience
 needed, and no external keyboard required.
@@ -22,7 +21,8 @@ under GPL-3.0.
 - **Add your own sounds easily**: Settings → *Add a sound* (or drag a
   `.sf2`/`.sf3` file onto the window). For a realistic grand piano,
   download the **Steinway D-274** from Settings (~400 MB once, then it
-  works offline).
+  works offline). It is downloaded from the original author's public
+  download service and verified against a pinned SHA-256 before use.
 - **Proper Windows installer**, plus a portable zip if you prefer not
   to install.
 

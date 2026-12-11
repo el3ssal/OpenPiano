@@ -32,6 +32,10 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=lowest
+VersionInfoVersion={#MyAppVersion}.0
+VersionInfoCompany=Ahmed Elassal
+VersionInfoDescription=OpenPiano
+VersionInfoProductName=OpenPiano
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 

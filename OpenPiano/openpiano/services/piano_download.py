@@ -93,9 +93,25 @@ class PianoDownloadService:
         self.destination.mkdir(parents=True, exist_ok=True)
         target = self.destination / self.spec.filename
         if target.exists():
-            self._verify(target, stop)
-            progress(self.spec.size, self.spec.size)
-            return target
+            try:
+                self._verify(target, stop)
+            except InterruptedError:
+                raise
+            except (ValueError, OSError):
+                # A corrupt/partial file with the right name must not block
+                # re-downloading forever: move it aside and fetch a fresh copy.
+                aside = target.with_name(target.name + ".bad")
+                counter = 2
+                while aside.exists():
+                    aside = target.with_name(f"{target.name}.bad-{counter}")
+                    counter += 1
+                try:
+                    target.rename(aside)
+                except OSError:
+                    target.unlink(missing_ok=True)
+            else:
+                progress(self.spec.size, self.spec.size)
+                return target
 
         token = uuid.uuid4().hex
         partial = self.destination / f".d274-{token}.part"

@@ -172,6 +172,8 @@ class MainWindow(QMainWindow):
         self._tutorial_mode = False
         self._tutorial_target_widget: QWidget | None = None
         self._recording_active = False
+        self._piano_download_busy = False
+        self._piano_download_cancelling = False
         self._recording_has_take = False
         self._recording_save_busy = False
         self._keybind_edit_active = False
@@ -582,32 +584,59 @@ class MainWindow(QMainWindow):
         self.piano_download_button = QPushButton("Download Steinway D-274 Piano (~400 MB)", self.settings_body)
         self.piano_download_button.setObjectName("actionButton")
         self.piano_download_button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.piano_download_button.clicked.connect(self.pianoDownloadRequested.emit)
+        self.piano_download_button.clicked.connect(self._on_piano_download_button_clicked)
         layout.addWidget(self.piano_download_button)
+        self.piano_download_status_label = QLabel("", self.settings_body)
+        self.piano_download_status_label.setObjectName("settingLabel")
+        self.piano_download_status_label.setWordWrap(True)
+        self.piano_download_status_label.hide()
+        layout.addWidget(self.piano_download_status_label)
         self.set_piano_download_state(available=False)
         layout.addStretch(1)
         self._install_slider_styles()
         self._install_checkbox_styles()
 
+    def _on_piano_download_button_clicked(self) -> None:
+        if self._piano_download_busy and not self._piano_download_cancelling:
+            self.pianoDownloadCanceled.emit()
+        elif not self._piano_download_busy:
+            self.pianoDownloadRequested.emit()
+
     def set_piano_download_state(
         self, *, available: bool, busy: bool = False, status: str = "", installed: bool = False,
         cancelling: bool = False, progress_percent: int | None = None,
     ) -> None:
-        download_text = "Downloading Steinway D-274 Piano…"
-        if progress_percent is not None:
-            download_text = f"Downloading Steinway D-274 Piano: {max(0, min(100, int(progress_percent)))}%"
-        self.piano_download_button.setText(
-            "Steinway D-274 Piano Installed ✓" if installed else
-            download_text if busy else "Download Steinway D-274 Piano (~400 MB)"
+        self._piano_download_busy = bool(busy)
+        self._piano_download_cancelling = bool(cancelling)
+        if installed:
+            button_text = "Steinway D-274 Piano Installed ✓"
+        elif cancelling:
+            button_text = "Cancelling download…"
+        elif busy:
+            # While downloading, the button stays enabled as the cancel
+            # control; progress is shown in the status label below it.
+            button_text = "Cancel download"
+            if progress_percent is not None:
+                button_text = (
+                    f"Cancel download ({max(0, min(100, int(progress_percent)))}%)"
+                )
+        else:
+            button_text = "Download Steinway D-274 Piano (~400 MB)"
+        self.piano_download_button.setText(button_text)
+        self.piano_download_button.setEnabled(
+            available and not installed and not cancelling
         )
-        self.piano_download_button.setEnabled(available and not busy and not installed)
         self.piano_download_button.setToolTip(
+            "Cancel the Steinway D-274 download."
+            if busy and not cancelling else
             "A realistic grand-piano sound recorded from a Steinway D-274. "
             "Downloads once (~400 MB), then works offline. After downloading, "
             "choose it in Controls > Instrument."
             if available or installed else "The Steinway D-274 download is not available right now."
         )
         self.piano_download_button.setAccessibleDescription(status)
+        self.piano_download_status_label.setText(status)
+        self.piano_download_status_label.setVisible(bool(status))
 
     def _build_controls_panel(self) -> None:
         self.controls_body = QWidget(self.controls_scroll)
@@ -2774,6 +2803,8 @@ class MainWindow(QMainWindow):
             "interface_section": self.interface_card,
             "controls_section": self.controls_card,
             "reset_defaults": self.reset_defaults_button,
+            "add_sound": self.add_sound_button,
+            "piano_download": self.piano_download_button,
         }
 
     def ensure_settings_target_visible(self, target: QWidget) -> None:
