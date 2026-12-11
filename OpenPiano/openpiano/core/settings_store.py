@@ -38,7 +38,7 @@ from openpiano.core.keymap import (
     binding_to_id,
 )
 from openpiano.core.keybind_remap import migrate_legacy_keybinds
-from openpiano.core.normalize import clamp_float, clamp_int
+from openpiano.core.normalize import clamp_int
 from openpiano.core.audio_levels import normalize_volume
 
 SETTINGS_FILE_NAME = "OpenPiano_config.json"

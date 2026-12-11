@@ -25,20 +25,20 @@ class TutorialFlowService:
             {
                 "id": "piano",
                 "title": "Piano",
-                "body": "Play with your computer keyboard: each piano key shows the computer key that plays it. You can also click the piano with your mouse. Hold Space to let notes ring longer, like a pedal.",
+                "body": "Play with your computer keyboard: each piano key shows the computer key that plays it. You can also click the piano with your mouse. Notes ring by default after you release a key; hold Space to stop them ringing. (Settings has a \"Hold Space for sustain\" option that flips this to pedal-style: hold Space to let notes ring.)",
                 "target": "piano",
             },
             {
                 "id": "stats",
                 "title": "Stats Bar",
-                "body": "Live values show volume, sustain state, Keys Per Second, held notes, polyphony, and transpose.",
+                "body": "Live values show volume, sustain state, Keys Per Second, and held notes. Polyphony is how many notes can sound at once; transpose (pitch shift) is how far every note is shifted up or down.",
                 "target": "stats",
                 "show_stats": True,
             },
             {
                 "id": "footer",
                 "title": "Footer Actions",
-                "body": "The left icons change theme, pin the window, and toggle Settings, Controls, and Stats. Crimson icons indicate visible panels. Website and Tutorial are on the right.",
+                "body": "The left icons change theme, pin the window, and toggle Settings, Controls, and Stats. Website and Tutorial are on the right.",
                 "target": "footer",
             },
             {
@@ -57,7 +57,7 @@ class TutorialFlowService:
             {
                 "id": "controls_instrument",
                 "title": "Instrument and Program",
-                "body": "Select instrument, bank, and preset here. By default the DEFAULT and GRAND PIANO soundfonts are pinned.",
+                "body": "Choose your piano sound here (bank and preset are advanced sound choices inside a sound file; usually leave them as they are). The included Grand Piano is ready by default.",
                 "target": "controls_instrument",
                 "open_controls": True,
             },
@@ -71,7 +71,7 @@ class TutorialFlowService:
             {
                 "id": "controls_recording",
                 "title": "Recording",
-                "body": "Start/stop MIDI recording here, then use Save recording to export a .mid take.",
+                "body": "Start and stop recording here, then use Save recording to export your take as a .mid file (editable notes) or a .wav audio file.",
                 "target": "controls_recording",
                 "open_controls": True,
             },
@@ -105,9 +105,9 @@ class TutorialFlowService:
             {
                 "id": "soundfont_folder",
                 "title": "Custom SoundFonts",
-                "body": "Want a more realistic piano? In Settings, download the Steinway D-274, or use Add a sound to pick a .sf2/.sf3 file from your computer. You can also drag the file onto the window. Your sounds live in:\n{soundfonts_dir}",
-                "target": "controls_instrument",
-                "open_controls": True,
+                "body": "Want a more realistic piano? Use Add a sound here to pick a .sf2/.sf3 file from your computer, or download the Steinway D-274 with the button below it. You can also drag a sound file onto the window. Your sounds live in:\n{soundfonts_dir}",
+                "target": "add_sound",
+                "open_settings": True,
             },
             {
                 "id": "keyboard_section",
@@ -126,7 +126,7 @@ class TutorialFlowService:
             {
                 "id": "keyboard_88_mode",
                 "title": "88-Key Mode",
-                "body": "88-key mode is available here. The extra keys can be played using Ctrl + (letter), indicated with C + (letter).",
+                "body": "88-key mode is available here. The extra keys can be played using Ctrl + key, indicated with C + key.",
                 "target": "keyboard_section",
                 "open_settings": True,
                 "set_mode": "88",
@@ -134,7 +134,7 @@ class TutorialFlowService:
             {
                 "id": "interface_section",
                 "title": "Interface Settings",
-                "body": "Theme, UI size, animation speed, key colors, and updates are here.",
+                "body": "Theme, UI size, animation speed, and key colors are here. The Version section below shows your version and where to get new versions.",
                 "target": "interface_section",
                 "open_settings": True,
             },

@@ -79,4 +79,8 @@ class MidiRoutingService:
                     "MIDI Input",
                     f"Could not open MIDI input device:\n{exc}",
                 )
-            return selected
+            # Keep the saved preference when the device is merely
+            # unavailable right now (e.g. unplugged at startup); it is only
+            # cleared when the user explicitly selects None, which goes
+            # through apply_device("") above and returns "".
+            return requested

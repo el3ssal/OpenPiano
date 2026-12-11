@@ -8,13 +8,20 @@ on:
   pull_request:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
@@ -43,12 +50,15 @@ jobs:
         id: version
         shell: pwsh
         run: |
+          $match = Select-String -Path OpenPiano/openpiano/core/config.py -Pattern 'APP_VERSION = "([^"]+)"'
+          $appVersion = $match.Matches[0].Groups[1].Value
           if ($env:GITHUB_REF -like "refs/tags/v*") {
             $version = $env:GITHUB_REF_NAME.TrimStart("v")
+            if ($version -ne $appVersion) { throw "Tag version $version does not match APP_VERSION $appVersion" }
           } else {
-            $match = Select-String -Path OpenPiano/openpiano/core/config.py -Pattern 'APP_VERSION = "([^"]+)"'
-            $version = $match.Matches[0].Groups[1].Value
+            $version = $appVersion
           }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Version $version is not semver X.Y.Z" }
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           Write-Host "Version: $version"
 
@@ -67,15 +77,12 @@ jobs:
           Copy-Item $src "OpenPiano/soundfonts/GrandPiano.sf2"
           if (-not (Test-Path "OpenPiano/soundfonts/GrandPiano.sf2")) { throw "GrandPiano.sf2 missing after copy" }
           Get-ChildItem OpenPiano/soundfonts | Format-Table Name, Length
+
       - name: Build app bundle (PyInstaller, onedir)
         shell: pwsh
         run: |
-          $extra = @()
-          if (Test-Path "OpenPiano/soundfonts") {
-            $extra += @("--add-data", "OpenPiano/soundfonts;soundfonts")
-          } else {
-            Write-Warning "OpenPiano/soundfonts not in repo: bundle ships without built-in sounds; users add sounds in-app or download the Steinway D-274."
-          }
+          if (-not (Test-Path "OpenPiano/soundfonts/GrandPiano.sf2")) { throw "Bundled GrandPiano.sf2 missing: refusing to ship a silent bundle" }
+          $extra = @("--add-data", "OpenPiano/soundfonts;soundfonts")
           python -m PyInstaller --noconfirm --clean --windowed --onedir `
             --name OpenPiano `
             --icon OpenPiano/icon.ico `
@@ -95,6 +102,10 @@ jobs:
           Copy-Item OpenPiano/third_party/fluidsynth/bin/*.dll dist/OpenPiano/fluidsynth/
           Copy-Item OpenPiano/icon.ico dist/OpenPiano/
           Copy-Item LICENSE dist/OpenPiano/
+          Copy-Item THIRD_PARTY_NOTICES.md dist/OpenPiano/
+          $bundled = Get-ChildItem dist/OpenPiano -Recurse -Filter GrandPiano.sf2 | Select-Object -First 1
+          if (-not $bundled) { throw "GrandPiano.sf2 not in frozen bundle" }
+          if ((Get-FileHash $bundled.FullName -Algorithm SHA256).Hash.ToLower() -ne "8757076aecf80abdad1e8f8f6168370399b06f94481796986e6e75ceca09ad21") { throw "Bundled GrandPiano.sf2 SHA-256 mismatch" }
           Get-ChildItem dist/OpenPiano | Format-Table Name, Length
 
       - name: Frozen bundle self-check (fluidsynth/mido/rtmidi present)
@@ -127,14 +138,29 @@ jobs:
         with:
           name: OpenPiano-windows-${{ steps.version.outputs.version }}
           path: |
-            dist-installer/*.exe
-            OpenPiano-*-portable.zip
+            dist-installer/OpenPianoSetup.exe
+            OpenPiano-${{ steps.version.outputs.version }}-portable.zip
           if-no-files-found: error
 
-      - name: Attach to GitHub Release (tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: OpenPiano-windows-*
+          merge-multiple: true
+          path: release-assets
+
+      - name: Attach to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          fail_on_unmatched_files: true
           files: |
-            dist-installer/*.exe
-            OpenPiano-*-portable.zip
+            release-assets/OpenPianoSetup.exe
+            release-assets/OpenPiano-*-portable.zip

@@ -4,6 +4,28 @@ This fork is GPL-3.0 (see [LICENSE](LICENSE)). The bundled default
 piano sound below is third-party material under its own license; it is
 downloaded at build time and is **not** committed to this repository.
 
+## Bundled components
+
+The Windows bundle (installer and portable zip) includes the following
+third-party components under their own licenses. LGPL-licensed
+components ship as unmodified, separate DLLs alongside the executable,
+so they can be replaced with compatible builds; their source code is
+available from the project URLs below.
+
+| Component | License | Source |
+|---|---|---|
+| FluidSynth | LGPL-2.1-or-later | https://www.fluidsynth.org/ |
+| GLib | LGPL-2.1-or-later | https://docs.gtk.org/glib/ |
+| gettext (libintl) | LGPL-2.1-or-later | https://www.gnu.org/software/gettext/ |
+| libsndfile | LGPL-2.1-or-later | https://libsndfile.github.io/libsndfile/ |
+| SDL3 | zlib | https://www.libsdl.org/ |
+| PySide6 / Qt / Shiboken6 | LGPL-3.0 | https://doc.qt.io/qtforpython-6/ |
+| pyfluidsynth | LGPL-2.1-or-later | https://github.com/nwhitehead/pyfluidsynth |
+| mido | MIT | https://github.com/mido/mido |
+| python-rtmidi | MIT | https://github.com/SpotlightKid/python-rtmidi |
+| CPython | PSF License | https://www.python.org/ |
+| PyInstaller (bootloader) | GPL-2.0-or-later with a bootloader exception permitting distribution of bundled applications | https://pyinstaller.org/ |
+
 ## YDP Grand Piano SoundFont (bundled default piano)
 
 - **What:** `GrandPiano.sf2` in the installed app (renamed from

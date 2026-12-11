@@ -2,7 +2,6 @@ from __future__ import annotations
 
 
 import shutil
-import sys
 import threading
 import time
 import math
@@ -12,7 +11,7 @@ from typing import Callable
 
 from PySide6.QtCore import QEvent, QObject, QTimer, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QKeyEvent, QMouseEvent
-from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
+from PySide6.QtWidgets import QApplication, QFileDialog
 
 from openpiano.core.audio_errors import AudioOutputError
 from openpiano.core.audio_engine import AudioEngineProtocol, FluidSynthAudioEngine, SilentAudioEngine
@@ -21,7 +20,6 @@ from openpiano.core.preset_families import default_program_selection
 from openpiano.core.config import (
     ANIMATION_PROFILE,
     APP_NAME,
-    APP_VERSION,
     NOTE_VELOCITY_MAX,
     NOTE_VELOCITY_MIN,
     KPS_WINDOW_SECONDS,
@@ -69,7 +67,7 @@ from openpiano.core.midi_input import MidiInputEvent, MidiInputManager
 from openpiano.core.midi_recording import MidiRecorder
 from openpiano.core.piano_pedal import PedalState
 from openpiano.core.object_tree import is_descendant_of
-from openpiano.core.program_selection import normalize_available_programs, normalize_program_selection
+from openpiano.core.program_selection import normalize_available_programs
 from openpiano.core.runtime_paths import icon_path_candidates
 from openpiano.core.settings_store import (
     AppSettings,
@@ -83,7 +81,7 @@ from openpiano.services.midi_routing import MidiRoutingService
 from openpiano.services.keyboard_layout import KeyboardLayoutMonitor
 from openpiano.services.note_lifecycle import NoteLifecycleService
 from openpiano.services.audio_session import AudioSession
-from openpiano.services.piano_download import PianoDownloadService, d274_download_spec
+from openpiano.services.piano_download import D274_FILENAME, D274_SIZE, PianoDownloadService, d274_download_spec
 from openpiano.services.recording_export import (
     destination_with_selected_suffix,
     is_wav_destination,
@@ -135,6 +133,7 @@ class PianoAppController(QObject):
         self._piano_download_stop = threading.Event()
         self._piano_download_active = False
         self._piano_download_installed = False
+        self._instrument_discovery_warning_shown = False
         self._pianoDownloadProgressReady.connect(self._on_piano_download_progress, Qt.ConnectionType.QueuedConnection)
         self._pianoDownloadReady.connect(self._finish_piano_download, Qt.ConnectionType.QueuedConnection)
         self._settings_save_error_shown = False
@@ -896,6 +895,15 @@ class PianoAppController(QObject):
             if source.suffix.lower() not in SOUNDFONT_EXTENSIONS or not source.is_file():
                 problems.append(f"{source.name}: not a .sf2/.sf3 file")
                 continue
+            try:
+                with source.open("rb") as stream:
+                    header = stream.read(12)
+            except OSError as exc:
+                problems.append(f"{source.name}: {exc}")
+                continue
+            if len(header) != 12 or header[:4] != b"RIFF" or header[8:] != b"sfbk":
+                problems.append(f"{source.name}: not a valid SoundFont file")
+                continue
             destination = target_dir / source.name
             try:
                 if destination.resolve() == source.resolve():
@@ -911,6 +919,11 @@ class PianoAppController(QObject):
                 shutil.copy2(source, destination)
                 added.append(destination)
             except OSError as exc:
+                # Never leave a partial copy behind to be picked up later.
+                try:
+                    destination.unlink(missing_ok=True)
+                except OSError:
+                    pass
                 problems.append(f"{source.name}: {exc}")
         if added:
             self._refresh_instruments()
@@ -918,14 +931,25 @@ class PianoAppController(QObject):
             match = next(
                 (item for item in self._instruments if item.path.resolve() == first), None
             )
-            if match is not None:
-                self._apply_instrument_selection(
-                    match.id, match.default_bank, match.default_preset, persist=True
-                )
+            selected = match is not None and self._apply_instrument_selection(
+                match.id, match.default_bank, match.default_preset, persist=True
+            )
             names = ", ".join(path.name for path in added)
+            if selected:
+                selection_note = "It is now selected in Controls > Instrument. "
+            elif match is not None:
+                selection_note = (
+                    "It could not be selected automatically; choose it in "
+                    "Controls > Instrument. "
+                )
+            else:
+                selection_note = (
+                    "It did not appear in the Instrument list yet; reopen "
+                    "OpenPiano and choose it in Controls > Instrument. "
+                )
             self.window.show_info(
                 "Sound added",
-                f"Added: {names}\n\nIt is now selected in Controls > Instrument. "
+                f"Added: {names}\n\n{selection_note}"
                 "Your sounds are stored in:\n" + str(target_dir),
             )
         if problems:
@@ -933,15 +957,34 @@ class PianoAppController(QObject):
                 "Some sounds could not be added", "\n".join(problems)
             )
 
+    @staticmethod
+    def _is_installed_d274(item: InstrumentInfo) -> bool:
+        """Installed means the exact verified download, not just a name match."""
+        if not is_hifi_piano(item) or item.path.name != D274_FILENAME:
+            return False
+        try:
+            return item.path.stat().st_size == D274_SIZE
+        except OSError:
+            return False
+
     def _refresh_instruments(self) -> None:
         try:
             self._instruments = list(self._instrument_provider())
         except Exception as exc:
-            self._instruments = []
-            _ = exc
+            # Keep the previous list if we have one; warn once instead of
+            # silently showing an empty Instrument list.
+            if not self._instrument_discovery_warning_shown:
+                self._instrument_discovery_warning_shown = True
+                self.window.show_warning(
+                    "Instruments",
+                    "OpenPiano could not look for instrument sounds, so the "
+                    f"Instrument list may be incomplete.\n\n{exc}",
+                )
         self._instrument_by_id = {item.id: item for item in self._instruments}
         self.window.set_instruments(self._instruments, self._instrument_id)
-        self._piano_download_installed = any(is_hifi_piano(item) for item in self._instruments)
+        self._piano_download_installed = any(
+            self._is_installed_d274(item) for item in self._instruments
+        )
         if not self._piano_download_active:
             self.window.set_piano_download_state(
                 available=self._piano_download_spec is not None,
@@ -1783,6 +1826,14 @@ class PianoAppController(QObject):
 
     def _on_reset_defaults_requested(self) -> None:
         if self._tutorial_active:
+            return
+        if self._recorder.is_recording or self._recording_save_active:
+            # Resetting mid-take would strand the recording; make the user
+            # stop/save first so the take is never lost silently.
+            self.window.show_warning(
+                "Recording",
+                "Stop and save your recording first, then reset to defaults.",
+            )
             return
         self._stop_all_notes()
         self._midi_manager.close()
