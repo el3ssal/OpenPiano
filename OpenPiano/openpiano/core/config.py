@@ -6,7 +6,7 @@ from typing import Literal, cast
 from openpiano.core.normalize import clamp_float, quantize_step
 
 APP_NAME = "OpenPiano"
-APP_VERSION = "2.1.0"  # fork release; based on upstream 2.0.2
+APP_VERSION = "2.1.1"  # fork release; based on upstream 2.0.2
 # Fork identity (Ahmed Elassal's fork of Justagwas/OpenPiano): a distinct
 # installer id so this build never upgrades/replaces the upstream install,
 # There is no in-app auto-updater; new versions ship as GitHub

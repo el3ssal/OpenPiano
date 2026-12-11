@@ -1,4 +1,4 @@
-# OpenPiano 2.1.0 (Ahmed Elassal's fork) — release notes
+# OpenPiano 2.1.1 (Ahmed Elassal's fork) — release notes
 
 Website: https://el3ssal.github.io/OpenPiano/
 
@@ -26,10 +26,26 @@ under GPL-3.0.
 - **Proper Windows installer**, plus a portable zip if you prefer not
   to install.
 
+## What's fixed in 2.1.1
+
+A full line-by-line audit of the repo, app, website, build and the
+2.1.0 release, with every confirmed finding fixed:
+
+- Steinway D-274 download can be cancelled, shows its status, and a
+  corrupt download no longer leaves the app stuck.
+- "Add a sound" validates files and cleans up partial copies.
+- Extensionless recording export writes MIDI correctly.
+- Tutorial Space-sustain instructions corrected.
+- Saved MIDI device remembered even when unplugged; instrument
+  discovery failures warn instead of failing silently.
+- Website metadata/accessibility fixes; complete third-party notices
+  shipped in the bundle; hardened build workflow (least-privilege
+  token, bundled piano verified by SHA-256 before shipping).
+
 ## Download
 
 - `OpenPianoSetup.exe` — installer (recommended)
-- `OpenPiano-2.1.0-portable.zip` — unzip and run `OpenPiano.exe`
+- `OpenPiano-2.1.1-portable.zip` — unzip and run `OpenPiano.exe`
 
 **SmartScreen note:** this build is not code-signed, so Windows may
 show "Windows protected your PC" / unknown publisher. That is expected

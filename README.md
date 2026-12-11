@@ -11,7 +11,7 @@ no account, free and open source.**
 > first and shared in case it helps anyone else, under the same
 > license: **GPL-3.0** (see [LICENSE](LICENSE)).
 >
-> Version **2.1.0**, based on the original 2.0.2.
+> Version **2.1.1**, based on the original 2.0.2.
 
 ## What is different in this version
 
