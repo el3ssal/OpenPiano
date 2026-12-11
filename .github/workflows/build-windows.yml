@@ -162,5 +162,5 @@ jobs:
         with:
           fail_on_unmatched_files: true
           files: |
-            release-assets/OpenPianoSetup.exe
+            release-assets/dist-installer/OpenPianoSetup.exe
             release-assets/OpenPiano-*-portable.zip
