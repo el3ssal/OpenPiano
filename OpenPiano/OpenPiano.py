@@ -23,7 +23,7 @@ from pathlib import Path
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from openpiano.core.config import APP_NAME
+from openpiano.core.config import APP_NAME, SINGLE_INSTANCE_MUTEX
 from openpiano.core.runtime_paths import icon_path_candidates
 
 
@@ -136,7 +136,7 @@ def main() -> int:
     icon_path = _resolve_icon_path()
     if icon_path is not None:
         app.setWindowIcon(QIcon(str(icon_path)))
-    instance_guard = SingleInstanceGuard("OpenPianoMutex")
+    instance_guard = SingleInstanceGuard(SINGLE_INSTANCE_MUTEX)
     if not instance_guard.acquire():
         QMessageBox.information(
             None,

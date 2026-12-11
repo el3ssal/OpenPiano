@@ -11,6 +11,7 @@ from typing import Any, Literal
 
 from openpiano.core.config import (
     APP_NAME,
+    DATA_DIR_NAME,
     DEFAULT_PIANO_STYLE,
     DEFAULT_MASTER_VOLUME,
     DEFAULT_NOTE_VELOCITY,
@@ -86,7 +87,7 @@ class AppSettings:
 def _appdata_settings_dir() -> Path | None:
     local_app_data = os.environ.get("LOCALAPPDATA")
     if local_app_data:
-        return Path(local_app_data) / APP_NAME
+        return Path(local_app_data) / DATA_DIR_NAME
     return Path(__file__).resolve().parents[2]
 
 
@@ -291,8 +292,23 @@ def _preserve_legacy_keybind_settings(file_path: Path) -> None:
         raise
 
 
+def _legacy_settings_path() -> Path | None:
+    """Pre-separation settings location, shared with upstream installs."""
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if not local_app_data:
+        return None
+    return Path(local_app_data) / APP_NAME / SETTINGS_FILE_NAME
+
+
 def load_settings(path: Path | None = None) -> AppSettings:
     file_path = _settings_path(path)
+    if path is None and not file_path.exists():
+        # One-time migration: first run after the identity separation
+        # reads the old shared-folder settings; the next save writes to
+        # the fork's own folder. The old file is left untouched.
+        legacy = _legacy_settings_path()
+        if legacy is not None and legacy != file_path and legacy.exists():
+            file_path = legacy
     if not file_path.exists():
         return AppSettings()
     try:

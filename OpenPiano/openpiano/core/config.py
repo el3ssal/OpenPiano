@@ -12,6 +12,12 @@ APP_VERSION = "2.1.1"  # fork release; based on upstream 2.0.2
 # There is no in-app auto-updater; new versions ship as GitHub
 # Releases on the fork.
 INNO_SETUP_APP_ID = "OpenPianoEl3ssalFork"
+# Own app-data folder + single-instance mutex, separate from an upstream
+# OpenPiano install so the two never share settings/soundfonts or block
+# each other. Settings migrate once from the old shared folder (see
+# settings_store.load_settings); soundfonts are not auto-copied.
+DATA_DIR_NAME = "OpenPianoEl3ssal"
+SINGLE_INSTANCE_MUTEX = "OpenPianoEl3ssalMutex"
 OFFICIAL_WEBSITE_URL = "https://github.com/el3ssal/OpenPiano"
 
 DEFAULT_THEME_MODE: Literal["dark", "light"] = "dark"
@@ -56,10 +62,10 @@ STATS_ORDER = ("volume", "sustain", "kps", "held", "polyphony", "transpose")
 STAT_TITLES: dict[str, str] = {
     "volume": "Volume",
     "sustain": "Sustain (Space)",
-    "kps": "KPS",
+    "kps": "Keys / sec",
     "held": "Held Keys",
-    "polyphony": "Polyphony",
-    "transpose": "Transpose",
+    "polyphony": "Notes sounding",
+    "transpose": "Pitch shift",
 }
 
 

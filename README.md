@@ -136,9 +136,6 @@ reporting on this repository instead of a public issue.
 
 ## Credits
 
-- Original application: **Justagwas** —
-  [Justagwas/OpenPiano](https://github.com/Justagwas/OpenPiano).
-  This version is built on his work.
 - Built-in piano sound: **YDP Grand Piano** (FreePats, CC BY 3.0) —
   see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - This version is maintained by **Ahmed Elassal**.

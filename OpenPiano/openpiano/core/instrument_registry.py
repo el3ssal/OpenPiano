@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal
 
 from openpiano.core.config import (
-    APP_NAME,
+    DATA_DIR_NAME,
     INSTRUMENT_BANK_MAX,
     INSTRUMENT_BANK_MIN,
     INSTRUMENT_PRESET_MAX,
@@ -43,7 +43,7 @@ def builtin_fonts_dir() -> Path:
 
 
 def localappdata_fonts_dir() -> Path:
-    local_data_dir = app_local_data_dir(APP_NAME)
+    local_data_dir = app_local_data_dir(DATA_DIR_NAME)
     if local_data_dir is not None:
         return local_data_dir / "soundfonts"
     return project_root() / "user_soundfonts"

@@ -6,6 +6,25 @@ and stays under GPL-3.0. Versioning: the fork uses normal semantic
 versions continuing from the upstream base (first fork release: 2.1.0,
 based on upstream 2.0.2), so installer/version comparisons stay sane.
 
+## [Unreleased]
+
+### Changed
+- Separate identity from upstream installs: settings and user
+  soundfonts now live in `%LOCALAPPDATA%\OpenPianoEl3ssal` (was the
+  shared `%LOCALAPPDATA%\OpenPiano`), and the single-instance mutex is
+  fork-specific, so this version and the original can run side by
+  side. On first run, existing settings are read once from the old
+  folder and then saved to the new one (old file left untouched);
+  user soundfonts are not auto-copied — re-add them via
+  Settings → "Add a sound…" if needed.
+- Plain-language stats labels: "Keys / sec", "Notes sounding" and
+  "Pitch shift" replace KPS / Polyphony / Transpose.
+- README credits de-duplicated (header credit kept; YDP CC BY notice
+  unchanged).
+- Unit tests for pure logic added (`OpenPiano/tests/`), run in CI.
+- Future releases will include a `SHA256SUMS` checksum asset;
+  build inputs pinned further (see workflow).
+
 ## [2.1.1] - 2026-12-11
 
 Final-audit fixes on top of 2.1.0 (full line-by-line review of the

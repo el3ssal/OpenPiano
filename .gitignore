@@ -20,7 +20,6 @@ dist/
 
 *.ps1
 *.cmd
-/OpenPiano/tests/
 
 /OpenPiano/OpenPiano_config.json
 /OpenPiano/soundfonts/*
