@@ -74,18 +74,6 @@ def build_footer_icon(name: str, color: str, size: int, *, checked_color: str | 
             painter.setBrush(QColor(ink))
             for x, top in ((3, 13), (10, 8), (17, 3)):
                 painter.drawRoundedRect(QRectF(x, top, 4, 21 - top), 1, 1)
-        elif name == "heart":
-            path.moveTo(12, 20.5)
-            path.lineTo(5, 13.2)
-            path.cubicTo(3.7, 11.9, 3, 10.3, 3, 8.5)
-            path.cubicTo(3, 5.7, 5.2, 3.5, 8, 3.5)
-            path.cubicTo(9.7, 3.5, 11.1, 4.3, 12, 5.8)
-            path.cubicTo(12.9, 4.3, 14.3, 3.5, 16, 3.5)
-            path.cubicTo(18.8, 3.5, 21, 5.7, 21, 8.5)
-            path.cubicTo(21, 10.3, 20.3, 11.9, 19, 13.2)
-            path.lineTo(12, 20.5)
-            path.closeSubpath()
-            painter.drawPath(path)
         else:
             painter.end()
             raise ValueError(f"Unknown footer icon: {name}")
@@ -182,22 +170,15 @@ QFrame#{frame_name} {{ background: {theme.app_bg}; border: none; }}
     min-height: {box}px; padding: 0 {max(6, px(8))}px;
     font: 600 {font:.1f}pt "Segoe UI";
 }}
-{scope}#footerDonate {{
-    background: transparent; color: {accent};
-    border: 1px solid transparent; border-radius: {px(6)}px;
-    min-height: {box}px; padding: 0 {max(7, px(10))}px;
-    font: 650 {font:.1f}pt "Segoe UI";
-}}
-{scope}#footerIcon:hover, {scope}#footerLink:hover, {scope}#footerDonate:hover {{
+{scope}#footerIcon:hover, {scope}#footerLink:hover {{
     background: {theme.panel_bg}; border-color: transparent;
 }}
 {scope}#footerIcon[keyboardFocus="true"]:focus,
-{scope}#footerLink[keyboardFocus="true"]:focus,
-{scope}#footerDonate[keyboardFocus="true"]:focus {{ border-color: {theme.text_secondary}; }}
-{scope}#footerIcon:pressed, {scope}#footerLink:pressed, {scope}#footerDonate:pressed {{
+{scope}#footerLink[keyboardFocus="true"]:focus {{ border-color: {theme.text_secondary}; }}
+{scope}#footerIcon:pressed, {scope}#footerLink:pressed {{
     background: {pressed};
 }}
-{scope}#footerIcon:disabled, {scope}#footerLink:disabled, {scope}#footerDonate:disabled {{
+{scope}#footerIcon:disabled, {scope}#footerLink:disabled {{
     color: {disabled}; border-color: transparent; background: transparent;
 }}
 """

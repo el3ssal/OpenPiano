@@ -13,9 +13,6 @@ APP_VERSION = "2.1.0"  # fork release; based on upstream 2.0.2
 # with upstream builds. Updates ship as GitHub Releases on the fork.
 INNO_SETUP_APP_ID = "OpenPianoEl3ssalFork"
 OFFICIAL_WEBSITE_URL = "https://github.com/el3ssal/OpenPiano"
-# Donations still go to the original author.
-DONATE_PAGE_URL = "https://www.justagwas.com/donate"
-
 UPDATE_CHECK_MANIFEST_URL = ""
 UPDATE_CHECK_SETUP_URL = ""
 

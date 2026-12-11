@@ -144,7 +144,6 @@ class MainWindow(QMainWindow):
     tutorialSkipRequested = Signal()
     tutorialFinishRequested = Signal()
     websiteRequested = Signal()
-    donateRequested = Signal()
     resetDefaultsRequested = Signal()
     pianoDownloadRequested = Signal()
     addSoundRequested = Signal()
@@ -970,9 +969,6 @@ class MainWindow(QMainWindow):
         self.website_button = FooterButton("", self.footer_bar)
         self.website_button.setObjectName("footerIcon")
         self.website_button.clicked.connect(self.websiteRequested.emit)
-        self.donate_button = FooterButton("Donate", self.footer_bar)
-        self.donate_button.setObjectName("footerDonate")
-        self.donate_button.clicked.connect(self.donateRequested.emit)
 
         for button in (
             self.settings_toggle_button,
@@ -980,7 +976,6 @@ class MainWindow(QMainWindow):
             self.controls_toggle_button,
             self.tutorial_button,
             self.website_button,
-            self.donate_button,
         ):
             button.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
             button.setFlat(True)
@@ -993,13 +988,12 @@ class MainWindow(QMainWindow):
             (self.stats_toggle_button, "Stats", "Hide stats"),
             (self.website_button, "Official website", "Open the OpenPiano website in your browser"),
             (self.tutorial_button, "Tutorial", "New here? Start the short guided tour"),
-            (self.donate_button, "Donate", "Support Justagwas with an optional donation in your browser"),
         ):
             describe_footer_button(button, name, description)
         footer_buttons = (
             self.theme_toggle_button, self.pin_toggle_button, self.settings_toggle_button,
             self.controls_toggle_button, self.stats_toggle_button,
-            self.website_button, self.tutorial_button, self.donate_button,
+            self.website_button, self.tutorial_button,
         )
         for previous, following in zip(footer_buttons, footer_buttons[1:]):
             QWidget.setTabOrder(previous, following)
@@ -1012,7 +1006,6 @@ class MainWindow(QMainWindow):
         row.addStretch(1)
         row.addWidget(self.website_button, 0, Qt.AlignRight)
         row.addWidget(self.tutorial_button, 0, Qt.AlignRight)
-        row.addWidget(self.donate_button, 0, Qt.AlignRight)
 
         outer.addWidget(self.footer_bar, 0)
 
@@ -1032,8 +1025,6 @@ class MainWindow(QMainWindow):
         ):
             button.setIconSize(QSize(size, size))
             button.setIcon(build_footer_icon(name, self.theme.text_primary, size, checked_color=accent))
-        self.donate_button.setIconSize(QSize(size, size))
-        self.donate_button.setIcon(build_footer_icon("heart", accent, size))
 
     def _build_pin_icon(self, pinned: bool) -> QIcon:
         if not hasattr(self, "pin_toggle_button"):

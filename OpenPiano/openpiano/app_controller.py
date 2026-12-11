@@ -23,7 +23,6 @@ from openpiano.core.config import (
     ANIMATION_PROFILE,
     APP_NAME,
     APP_VERSION,
-    DONATE_PAGE_URL,
     NOTE_VELOCITY_MAX,
     NOTE_VELOCITY_MIN,
     KPS_WINDOW_SECONDS,
@@ -411,7 +410,6 @@ class PianoAppController(QObject):
         self.window.tutorialSkipRequested.connect(lambda: self._end_tutorial(completed=False))
         self.window.tutorialFinishRequested.connect(lambda: self._end_tutorial(completed=True))
         self.window.websiteRequested.connect(self._on_website_requested)
-        self.window.donateRequested.connect(self._on_donate_requested)
         self.window.resetDefaultsRequested.connect(self._on_reset_defaults_requested)
         self.window.pianoDownloadRequested.connect(self._on_piano_download_requested)
         self.window.addSoundRequested.connect(self._on_add_sound_requested)
@@ -1815,9 +1813,6 @@ class PianoAppController(QObject):
 
     def _on_website_requested(self) -> None:
         QDesktopServices.openUrl(QUrl(OFFICIAL_WEBSITE_URL))
-
-    def _on_donate_requested(self) -> None:
-        QDesktopServices.openUrl(QUrl(DONATE_PAGE_URL))
 
     def _format_tutorial_step_body(self, step: TutorialStep) -> str:
         body = str(step.get("body", ""))
