@@ -82,6 +82,10 @@ jobs:
             --paths OpenPiano `
             --add-data "OpenPiano/icon.ico;." `
             --add-binary "OpenPiano/third_party/fluidsynth/bin/*.dll;third_party/fluidsynth/bin" `
+            --hidden-import fluidsynth `
+            --hidden-import mido `
+            --hidden-import mido.backends.rtmidi `
+            --hidden-import rtmidi `
             @extra `
             OpenPiano/OpenPiano.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -92,6 +96,14 @@ jobs:
           Copy-Item OpenPiano/icon.ico dist/OpenPiano/
           Copy-Item LICENSE dist/OpenPiano/
           Get-ChildItem dist/OpenPiano | Format-Table Name, Length
+
+      - name: Frozen bundle self-check (fluidsynth/mido/rtmidi present)
+        shell: pwsh
+        run: |
+          $env:OPENPIANO_SELF_CHECK_LOG = "$PWD/self-check.log"
+          $proc = Start-Process -FilePath "dist/OpenPiano/OpenPiano.exe" -ArgumentList "--self-check" -Wait -PassThru
+          if (Test-Path $env:OPENPIANO_SELF_CHECK_LOG) { Get-Content $env:OPENPIANO_SELF_CHECK_LOG }
+          if ($proc.ExitCode -ne 0) { throw "Frozen bundle self-check failed with exit code $($proc.ExitCode)" }
 
       - name: Portable zip
         shell: pwsh
