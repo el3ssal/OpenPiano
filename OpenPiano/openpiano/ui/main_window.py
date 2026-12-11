@@ -7,7 +7,6 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
-from .update_dialog import get_update_dialog, ask_update_install_preference, ask_update_handoff
 from shiboken6 import isValid
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QSize, Qt, Signal, QTimer
@@ -62,7 +61,6 @@ from openpiano.ui.modal_utils import (
     apply_dialog_button_cursors as apply_dialog_button_cursors_util,
     clear_override_cursors as clear_override_cursors_util,
     message_box_stylesheet as message_box_stylesheet_util,
-    update_progress_stylesheet as update_progress_stylesheet_util,
 )
 from openpiano.ui.panel_drawer import PanelDrawerState
 from openpiano.ui.panel_sections import (
@@ -128,8 +126,6 @@ class MainWindow(QMainWindow):
     pianoStyleChanged = Signal(str)
     animationSpeedChanged = Signal(str)
     keyColorChanged = Signal(str, str)
-    autoCheckUpdatesChanged = Signal(bool)
-    checkUpdatesNowRequested = Signal()
     settingsToggled = Signal(bool)
     controlsToggled = Signal(bool)
     statsToggled = Signal(bool)
@@ -144,13 +140,13 @@ class MainWindow(QMainWindow):
     tutorialSkipRequested = Signal()
     tutorialFinishRequested = Signal()
     websiteRequested = Signal()
+    releasesRequested = Signal()
     resetDefaultsRequested = Signal()
     pianoDownloadRequested = Signal()
     addSoundRequested = Signal()
     soundFilesDropped = Signal(list)
     pianoDownloadCanceled = Signal()
     resetKeyColorsRequested = Signal()
-    updateProgressCanceled = Signal()
 
     def __init__(self, theme: ThemePalette, icon_path: Path | None = None) -> None:
         super().__init__()
@@ -196,7 +192,6 @@ class MainWindow(QMainWindow):
         self._global_event_filter_installed = False
         self._pending_midi_input_devices: tuple[list[str], str] | None = None
         self._last_stylesheet = ""
-        self._update_progress_dialog: QDialog | None = None
         self._key_color_values: dict[str, str] = {
             "white_key": "",
             "white_key_pressed": "",
@@ -553,20 +548,19 @@ class MainWindow(QMainWindow):
         colors_row.addStretch(1)
         interface_layout.addLayout(colors_row)
 
-        self.settings_updates_card, updates_layout = self._create_section_card("Updates", self.settings_body)
+        self.settings_updates_card, updates_layout = self._create_section_card("Version", self.settings_body)
         self.version_label = add_version_to_header(self.settings_updates_card, updates_layout, APP_VERSION)
         layout.addWidget(self.settings_updates_card)
         updates_row = QHBoxLayout()
         self._configure_settings_row(updates_row)
-        self.auto_updates_checkbox = QCheckBox("Automatic updates", self.settings_updates_card)
-        self.auto_updates_checkbox.setObjectName("settingCheckbox")
-        self.auto_updates_checkbox.setChecked(True)
-        self.auto_updates_checkbox.toggled.connect(self.autoCheckUpdatesChanged.emit)
-        updates_row.addWidget(self.auto_updates_checkbox)
-        self.check_updates_button = QPushButton("Check for updates now", self.settings_updates_card)
-        self.check_updates_button.setObjectName("actionButton")
-        self.check_updates_button.clicked.connect(self.checkUpdatesNowRequested.emit)
-        updates_row.addWidget(self.check_updates_button)
+        self.releases_button = QPushButton("Get new versions on GitHub", self.settings_updates_card)
+        self.releases_button.setObjectName("actionButton")
+        self.releases_button.setToolTip(
+            "Open the OpenPiano releases page on GitHub in your browser. "
+            "New versions are published there; the app never updates itself."
+        )
+        self.releases_button.clicked.connect(self.releasesRequested.emit)
+        updates_row.addWidget(self.releases_button)
         updates_row.addStretch(1)
         updates_layout.addLayout(updates_row)
 
@@ -2338,31 +2332,10 @@ class MainWindow(QMainWindow):
             buttons=QMessageBox.Retry | QMessageBox.Close, default_button=QMessageBox.Close)
         return response == QMessageBox.Retry
 
-    def ask_update_install_preference(self, *, latest_version: str, details_text: str = "", install_supported: bool = True) -> tuple[bool, bool]:
-        return ask_update_install_preference(self, latest_version=latest_version, details_text=details_text, install_supported=install_supported)
 
-    def ask_update_handoff(self, *, version: str, default_restart: bool = True, requires_elevation: bool = False) -> tuple[bool, bool]:
-        return ask_update_handoff(self, version=version, default_restart=default_restart, requires_elevation=requires_elevation)
 
-    def show_update_progress(self, title: str, text: str, *, allow_cancel: bool = True) -> None:
-        dialog = get_update_dialog(self)
-        if not getattr(dialog, "_openpiano_cancel_connected", False):
-            dialog.canceled.connect(self.updateProgressCanceled.emit)
-            dialog._openpiano_cancel_connected = True
-        self._update_progress_dialog = dialog
-        dialog.set_progress(0, text)
-        dialog.set_cancel_enabled(allow_cancel)
-        dialog.show()
 
-    def set_update_progress(self, value: int, text: str = "") -> None:
-        if self._update_progress_dialog is not None:
-            self._update_progress_dialog.set_progress(value, text)
 
-    def close_update_progress(self) -> None:
-        dialog = self._update_progress_dialog
-        self._update_progress_dialog = None
-        if dialog is not None:
-            dialog.hide()
 
     def _apply_windows_title_bar_theme(self, target: QWidget | None = None) -> None:
         if sys.platform != "win32":
@@ -2690,10 +2663,6 @@ class MainWindow(QMainWindow):
                 break
         self.anim_speed_combo.blockSignals(False)
 
-    def set_auto_check_updates(self, enabled: bool) -> None:
-        self.auto_updates_checkbox.blockSignals(True)
-        self.auto_updates_checkbox.setChecked(bool(enabled))
-        self.auto_updates_checkbox.blockSignals(False)
 
     def _readable_text_color(self, background: str) -> str:
         color = QColor(background)

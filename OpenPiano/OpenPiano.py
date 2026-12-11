@@ -159,9 +159,6 @@ def main() -> int:
         controller = PianoAppController(app, icon_path=icon_path, startup_status=splash.set_status)
         splash.close()
         controller.run()
-        from PySide6.QtCore import QTimer
-        from openpiano.ui.update_dialog import show_update_completion
-        QTimer.singleShot(0, controller.window, lambda: show_update_completion(controller.window))
         try:
             return app.exec()
         except KeyboardInterrupt:
@@ -174,8 +171,6 @@ def main() -> int:
             controller.shutdown()
             controller.wait_for_audio_shutdown()
         instance_guard.release()
-        from openpiano.update_handoff import commit_pending_update
-        commit_pending_update()
 
 
 if __name__ == "__main__":

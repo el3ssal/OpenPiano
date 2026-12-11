@@ -8,7 +8,7 @@
 #endif
 
 #define MyAppName "OpenPiano"
-#define MyAppPublisher "Ahmed Elassal (fork of Justagwas/OpenPiano)"
+#define MyAppPublisher "Ahmed Elassal"
 #define MyAppURL "https://github.com/el3ssal/OpenPiano"
 #define MyAppExeName "OpenPiano.exe"
 

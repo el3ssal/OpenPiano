@@ -70,7 +70,6 @@ class AppSettings:
     ui_scale: float = 1.0
     piano_style: PianoStyle = DEFAULT_PIANO_STYLE
     animation_speed: AnimationSpeed = "instant"
-    auto_check_updates: bool = True
     midi_input_device: str = ""
     white_key_color: str = ""
     white_key_pressed_color: str = ""
@@ -327,7 +326,6 @@ def load_settings(path: Path | None = None) -> AppSettings:
     ui_scale = normalize_ui_scale(payload.get("ui_scale"))
     piano_style = normalize_piano_style(payload.get("piano_style"))
     animation_speed = _clamp_animation_speed(payload.get("animation_speed"))
-    auto_check_updates = _clamp_bool(payload.get("auto_check_updates"), True)
     midi_input_device = _clamp_midi_device_name(payload.get("midi_input_device"))
     white_key_color = _clamp_color(payload.get("white_key_color"))
     white_key_pressed_color = _clamp_color(payload.get("white_key_pressed_color"))
@@ -358,7 +356,6 @@ def load_settings(path: Path | None = None) -> AppSettings:
         ui_scale=ui_scale,
         piano_style=piano_style,
         animation_speed=animation_speed,
-        auto_check_updates=auto_check_updates,
         midi_input_device=midi_input_device,
         white_key_color=white_key_color,
         white_key_pressed_color=white_key_pressed_color,
@@ -398,7 +395,6 @@ def save_settings(settings: AppSettings, path: Path | None = None) -> None:
         "ui_scale": normalize_ui_scale(settings.ui_scale),
         "piano_style": normalize_piano_style(settings.piano_style),
         "animation_speed": _clamp_animation_speed(settings.animation_speed),
-        "auto_check_updates": _clamp_bool(settings.auto_check_updates, True),
         "midi_input_device": _clamp_midi_device_name(settings.midi_input_device),
         "white_key_color": _clamp_color(settings.white_key_color),
         "white_key_pressed_color": _clamp_color(settings.white_key_pressed_color),

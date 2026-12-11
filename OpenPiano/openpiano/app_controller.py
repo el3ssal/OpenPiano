@@ -14,7 +14,6 @@ from PySide6.QtCore import QEvent, QObject, QTimer, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
-from .ui.update_dialog import get_update_dialog, show_update_failure, show_update_notice
 from openpiano.core.audio_errors import AudioOutputError
 from openpiano.core.audio_engine import AudioEngineProtocol, FluidSynthAudioEngine, SilentAudioEngine
 from openpiano.core.audio_levels import normalize_volume
@@ -32,7 +31,6 @@ from openpiano.core.config import (
     SUSTAIN_TICK_MS,
     TRANSPOSE_MAX,
     TRANSPOSE_MIN,
-    UPDATE_CHECK_MANIFEST_URL,
     normalize_piano_style,
     normalize_ui_scale,
 )
@@ -92,12 +90,6 @@ from openpiano.services.recording_export import (
     wav_export_args,
 )
 from openpiano.services.tutorial_flow import TutorialFlowService, TutorialStep
-from openpiano.services.update_check import UpdateCheckService, UpdateEndpoints
-from openpiano.services.update_payloads import (
-    prepared_update_payload,
-    update_notes_text,
-    update_result_payload,
-)
 from openpiano.ui.main_window import MainWindow
 
 
@@ -109,10 +101,6 @@ RecorderFactory = Callable[[], MidiRecorder]
 
 class PianoAppController(QObject):
     _midiEventReady = Signal(object)
-    _updateResultReady = Signal(bool, object)
-    _updateInstallReady = Signal(object)
-    _updateInstallProgressReady = Signal(int, str)
-    _updateInstallHandoffRequested = Signal(object)
     _midiNoteOnReady = Signal(int, int, int, float)
     _midiNoteOffReady = Signal(int, int, float)
     _midiPedalReady = Signal(int, int, float)
@@ -174,7 +162,6 @@ class PianoAppController(QObject):
         self._animation_speed = (
             settings.animation_speed if settings.animation_speed in ANIMATION_PROFILE else "instant"
         )
-        self._auto_check_updates = bool(settings.auto_check_updates)
         self._midi_input_device = str(settings.midi_input_device).strip()
         self._white_key_color = settings.white_key_color
         self._white_key_pressed_color = settings.white_key_pressed_color
@@ -254,17 +241,6 @@ class PianoAppController(QObject):
         self._audio_failure_count = 0
         self._audio_request = None
         self._startup_fallback_attempted = False
-        self._update_lock = threading.Lock()
-        self._update_stop_event = threading.Event()
-        self._update_check_active = False
-        self._update_install_active = False
-        self._update_handoff_event = threading.Event()
-        self._update_handoff_continue = False
-        self._update_handoff_restart = True
-        self._updateResultReady.connect(self._finish_update_check)
-        self._updateInstallReady.connect(self._finish_update_install)
-        self._updateInstallProgressReady.connect(self._on_background_progress)
-        self._updateInstallHandoffRequested.connect(self._on_update_install_handoff_requested)
         self._midiNoteOnReady.connect(self._on_midi_note_on)
         self._midiEventReady.connect(self._on_midi_event, Qt.ConnectionType.QueuedConnection)
         self._midiNoteOffReady.connect(self._on_midi_note_off)
@@ -289,19 +265,10 @@ class PianoAppController(QObject):
         self._midi_dropdown_refresh_id = 0
         self._recorder = self._recorder_factory()
         self._recording_save_active = False
-        self._update_take_saved = False
         self._recording_save_stop_event = threading.Event()
         self._recording_save_thread = None
         self._recording_started_at = 0.0
         self._recording_elapsed_seconds = 0
-        self._update_service = UpdateCheckService(
-            app_name=APP_NAME,
-            app_version=APP_VERSION,
-            endpoints=UpdateEndpoints(
-                manifest_url=UPDATE_CHECK_MANIFEST_URL,
-                page_url=OFFICIAL_WEBSITE_URL,
-            ),
-        )
 
         base_theme = get_theme(self._theme_mode)
         effective_theme = apply_key_color_overrides(
@@ -367,8 +334,6 @@ class PianoAppController(QObject):
         self._app.aboutToQuit.connect(self.shutdown)
         self._refresh_stats_ui()
 
-        if self._auto_check_updates:
-            QTimer.singleShot(1200, lambda: self._trigger_update_check(manual=False))
 
     def _connect_signals(self) -> None:
         self.window.modeChanged.connect(self._on_mode_changed)
@@ -394,8 +359,6 @@ class PianoAppController(QObject):
         self.window.pianoStyleChanged.connect(self._on_piano_style_changed)
         self.window.animationSpeedChanged.connect(self._on_animation_speed_changed)
         self.window.keyColorChanged.connect(self._on_key_color_changed)
-        self.window.autoCheckUpdatesChanged.connect(self._on_auto_check_updates_changed)
-        self.window.checkUpdatesNowRequested.connect(lambda: self._trigger_update_check(manual=True))
         self.window.settingsToggled.connect(self._on_settings_toggled)
         self.window.controlsToggled.connect(self._on_controls_toggled)
         self.window.statsToggled.connect(self._on_stats_toggled)
@@ -410,13 +373,13 @@ class PianoAppController(QObject):
         self.window.tutorialSkipRequested.connect(lambda: self._end_tutorial(completed=False))
         self.window.tutorialFinishRequested.connect(lambda: self._end_tutorial(completed=True))
         self.window.websiteRequested.connect(self._on_website_requested)
+        self.window.releasesRequested.connect(self._on_releases_requested)
         self.window.resetDefaultsRequested.connect(self._on_reset_defaults_requested)
         self.window.pianoDownloadRequested.connect(self._on_piano_download_requested)
         self.window.addSoundRequested.connect(self._on_add_sound_requested)
         self.window.soundFilesDropped.connect(self._add_sound_files)
         self.window.pianoDownloadCanceled.connect(self._cancel_piano_download)
         self.window.resetKeyColorsRequested.connect(self._on_reset_key_colors_requested)
-        self.window.updateProgressCanceled.connect(self._on_update_progress_canceled)
 
         self.window.piano_widget.notePressed.connect(self._on_mouse_note_pressed)
         self.window.piano_widget.noteReleased.connect(self._on_mouse_note_released)
@@ -435,7 +398,6 @@ class PianoAppController(QObject):
         self.window.set_ui_scale(self._ui_scale)
         self.window.set_piano_style(self._piano_style)
         self.window.set_animation_speed(self._animation_speed)
-        self.window.set_auto_check_updates(self._auto_check_updates)
         self.window.set_stats_visible(self._show_stats)
         self.window.set_settings_visible(self._settings_open)
         self.window.set_controls_visible(self._controls_open)
@@ -1520,10 +1482,6 @@ class PianoAppController(QObject):
         self._apply_theme()
         self._schedule_persist()
 
-    def _on_auto_check_updates_changed(self, enabled: bool) -> None:
-        self._auto_check_updates = bool(enabled)
-        self.window.set_auto_check_updates(self._auto_check_updates)
-        self._schedule_persist()
 
     def _apply_theme(self) -> None:
         base = get_theme(self._theme_mode)
@@ -1580,7 +1538,6 @@ class PianoAppController(QObject):
             self.window.set_recording_state(active=False, has_take=self._recorder.has_take())
             return
         if bool(active):
-            self._update_take_saved = False
             self._recorder.start()
             self._ensure_stats_timer()
             self._recording_started_at = time.monotonic()
@@ -1679,7 +1636,6 @@ class PianoAppController(QObject):
         if bool(result.get("cancelled")):
             return
         if bool(result.get("ok")):
-            self._update_take_saved = True
             self.window.show_info("Recording", "Recording saved.")
             return
         error = str(result.get("error") or "Unknown error")
@@ -1814,6 +1770,9 @@ class PianoAppController(QObject):
     def _on_website_requested(self) -> None:
         QDesktopServices.openUrl(QUrl(OFFICIAL_WEBSITE_URL))
 
+    def _on_releases_requested(self) -> None:
+        QDesktopServices.openUrl(QUrl(OFFICIAL_WEBSITE_URL + "/releases"))
+
     def _format_tutorial_step_body(self, step: TutorialStep) -> str:
         body = str(step.get("body", ""))
         if "{soundfonts_dir}" not in body:
@@ -1821,10 +1780,6 @@ class PianoAppController(QObject):
         soundfonts_dir = localappdata_fonts_dir()
         return body.replace("{soundfonts_dir}", str(soundfonts_dir))
 
-    def _on_background_progress(self, percent: int, message: str) -> None:
-        if self._is_shutdown:
-            return
-        self.window.set_update_progress(int(percent), str(message or ""))
 
     def _on_reset_defaults_requested(self) -> None:
         if self._tutorial_active:
@@ -1853,7 +1808,6 @@ class PianoAppController(QObject):
         self._ui_scale = normalize_ui_scale(defaults.ui_scale)
         self._piano_style = defaults.piano_style
         self._animation_speed = defaults.animation_speed
-        self._auto_check_updates = defaults.auto_check_updates
         self._midi_input_device = defaults.midi_input_device
         self._white_key_color = defaults.white_key_color
         self._white_key_pressed_color = defaults.white_key_pressed_color
@@ -2815,7 +2769,6 @@ class PianoAppController(QObject):
             ui_scale=self._ui_scale,
             piano_style=self._piano_style,
             animation_speed=self._animation_speed,
-            auto_check_updates=self._auto_check_updates,
             midi_input_device=self._midi_input_device,
             white_key_color=self._white_key_color,
             white_key_pressed_color=self._white_key_pressed_color,
@@ -2883,293 +2836,15 @@ class PianoAppController(QObject):
             return not self._space_override_off
         return self._space_override_off
 
-    def _trigger_update_check(self, manual: bool) -> None:
-        if self._is_shutdown:
-            return
-        if not UPDATE_CHECK_MANIFEST_URL:
-            if manual:
-                self.window.show_info(
-                    "Updates",
-                    "This fork does not auto-update. New versions are published "
-                    "as releases on GitHub:\n" + OFFICIAL_WEBSITE_URL + "/releases",
-                )
-            return
-        with self._update_lock:
-            if self._update_check_active or self._update_install_active:
-                if manual:
-                    self.window.show_info("Update Check", "An update operation is already in progress.")
-                return
-            self._update_stop_event.clear()
-            self._update_check_active = True
 
-        worker = threading.Thread(
-            target=self._update_check_worker,
-            args=(manual,),
-            daemon=True,
-        )
-        worker.start()
 
-    def _update_check_worker(self, manual: bool) -> None:
-        if self._is_shutdown:
-            return
-        result: dict[str, object]
-        try:
-            check = self._update_service.check_for_updates(
-                APP_VERSION,
-                stop_event=self._update_stop_event,
-            )
-            result = update_result_payload(check)
-        except Exception as exc:
-            result = {"status": "error", "error": str(exc)}
-        if self._is_shutdown:
-            return
-        try:
-            self._updateResultReady.emit(manual, result)
-        except RuntimeError:
-            return
 
-    def _trigger_update_install(self, payload: dict[str, object]) -> None:
-        self._update_stop_event.clear()
-        with self._update_lock:
-            if self._update_install_active:
-                return
-            self._update_install_active = True
-        self.window.show_update_progress(
-            "Updating OpenPiano",
-            "Preparing update...",
-            allow_cancel=True,
-        )
-        self.window.set_update_progress(0, "Preparing update...")
-        worker = threading.Thread(
-            target=self._update_install_worker,
-            args=(dict(payload),),
-            daemon=True,
-        )
-        worker.start()
 
-    def _update_install_worker(self, payload: dict[str, object]) -> None:
-        if self._is_shutdown:
-            return
-        result: dict[str, object]
 
-        def _progress(percent: int, message: str) -> None:
-            if self._is_shutdown:
-                return
-            try:
-                self._updateInstallProgressReady.emit(int(percent), str(message or ""))
-            except RuntimeError:
-                return
 
-        prepared_update = None
-        try:
-            prepared_update = self._update_service.prepare_update_from_payload(
-                prepared_update_payload(
-                    payload,
-                    current_version=APP_VERSION,
-                    fallback_url=OFFICIAL_WEBSITE_URL,
-                ),
-                stop_event=self._update_stop_event,
-                progress_callback=_progress,
-            )
-            if self._is_shutdown:
-                return
-            self._update_handoff_continue = False
-            self._update_handoff_restart = True
-            self._update_handoff_event.clear()
-            try:
-                self._updateInstallHandoffRequested.emit(
-                    {
-                        "version": str(getattr(prepared_update, "latest_version", "") or payload.get("latest") or ""),
-                        "url": str(payload.get("url") or OFFICIAL_WEBSITE_URL),
-                        "requires_elevation": bool(getattr(prepared_update, "requires_elevation", False)),
-                    }
-                )
-            except RuntimeError:
-                return
-            while not self._update_handoff_event.is_set():
-                if self._is_shutdown:
-                    return
-                if self._update_stop_event.is_set():
-                    raise InterruptedError("Update operation stopped.")
-                time.sleep(0.05)
-            if not self._update_handoff_continue:
-                if prepared_update is not None:
-                    self._update_service.discard_prepared_update(prepared_update)
-                result = {
-                    "status": "aborted",
-                    "url": str(payload.get("url") or OFFICIAL_WEBSITE_URL),
-                }
-            else:
-                self._update_service.launch_prepared_update(
-                    prepared_update,
-                    restart_after_update=bool(self._update_handoff_restart),
-                    stop_event=self._update_stop_event,
-                )
-                version = str(getattr(prepared_update, "latest_version", "") or payload.get("latest") or "")
-                result = {
-                    "status": "ready",
-                    "version": str(version or ""),
-                    "url": str(payload.get("url") or OFFICIAL_WEBSITE_URL),
-                    "restart_after_update": bool(self._update_handoff_restart),
-                }
-        except InterruptedError:
-            if prepared_update is not None:
-                try:
-                    self._update_service.discard_prepared_update(prepared_update)
-                except Exception:
-                    pass
-            result = {
-                "status": "canceled",
-                "url": str(payload.get("url") or OFFICIAL_WEBSITE_URL),
-            }
-        except Exception as exc:
-            if prepared_update is not None:
-                try:
-                    self._update_service.discard_prepared_update(prepared_update)
-                except Exception:
-                    pass
-            result = {
-                "status": "error",
-                "error": str(exc),
-                "url": str(payload.get("url") or OFFICIAL_WEBSITE_URL),
-            }
-        if self._is_shutdown:
-            return
-        try:
-            self._updateInstallReady.emit(result)
-        except RuntimeError:
-            return
 
-    def _on_update_install_handoff_requested(self, payload: dict[str, object]) -> None:
-        if self._is_shutdown or self._update_stop_event.is_set():
-            self._update_handoff_continue = False
-            self._update_handoff_event.set()
-            return
-        version = str(payload.get("version") or "")
-        requires_elevation = bool(payload.get("requires_elevation", False))
-        continue_update, restart_after = self.window.ask_update_handoff(
-            version=version,
-            default_restart=True,
-            requires_elevation=requires_elevation,
-        )
-        self._update_handoff_continue = bool(continue_update)
-        self._update_handoff_restart = bool(restart_after)
-        self._update_handoff_event.set()
 
-    def _on_update_progress_canceled(self) -> None:
-        if self._is_shutdown:
-            return
-        with self._update_lock:
-            if not self._update_install_active:
-                return
-        self.window.set_update_progress(0, "Canceling update...")
-        self._update_stop_event.set()
 
-    def _finish_update_check(self, manual: bool, result: dict[str, object]) -> None:
-        if self._is_shutdown:
-            return
-        with self._update_lock:
-            self._update_check_active = False
-        self._update_stop_event.clear()
-
-        status = str(result.get("status", "error"))
-        if status == "available":
-            latest = str(result.get("latest", ""))
-            url = str(result.get("url", "") or OFFICIAL_WEBSITE_URL)
-            install_supported = bool(
-                result.get("install_supported", False)
-                and result.get("setup_url")
-                and result.get("setup_sha256")
-                and int(result.get("setup_size") or 0) > 0
-            )
-            requires_manual_update = bool(result.get("requires_manual_update", False))
-            if not getattr(sys, "frozen", False):
-                install_supported = False
-            if requires_manual_update:
-                install_supported = False
-            proceed, auto_install = self.window.ask_update_install_preference(
-                latest_version=latest,
-                details_text=update_notes_text(result),
-                install_supported=install_supported,
-            )
-            if proceed:
-                if install_supported and auto_install:
-                    self._trigger_update_install(result)
-                else:
-                    QDesktopServices.openUrl(QUrl(url))
-            return
-
-        if status == "up_to_date":
-            if manual:
-                show_update_notice(self.window, "You are up to date", "You are using the latest version of OpenPiano.")
-            return
-
-        if manual:
-            message = str(result.get("error", "Unknown error"))
-            self._finish_update_install({"status": "error", "error": "Could not check for updates.\n" + message})
-
-    def _finish_update_install(self, payload: dict[str, object]) -> None:
-        if self._is_shutdown:
-            return
-        with self._update_lock:
-            self._update_install_active = False
-        self._update_stop_event.clear()
-        status = str(payload.get("status", "error"))
-        if status == "canceled":
-            self.window.close_update_progress()
-            return
-        if status == "aborted":
-            self.window.close_update_progress()
-            return
-        if status == "ready":
-            version = str(payload.get("version") or "")
-            if bool(payload.get("restart_after_update", True)):
-                self.window.set_update_progress(
-                    100,
-                    f"Handing off to installer for v{version or 'latest'} (app will restart after update).",
-                )
-            else:
-                self.window.set_update_progress(
-                    100,
-                    f"Handing off to installer for v{version or 'latest'}...",
-                )
-            QTimer.singleShot(0, self.window.close)
-            return
-        self.window.close_update_progress()
-        message = str(payload.get("error", "Unknown error"))
-        choice = show_update_failure(self.window, message, retry=True)
-        if choice == "manual":
-            QDesktopServices.openUrl(QUrl(str(payload.get("url") or OFFICIAL_WEBSITE_URL)))
-        elif choice == "retry":
-            QTimer.singleShot(0, lambda: self._trigger_update_check(manual=True))
-
-    def _update_blocked_reason(self) -> str:
-        if self._audio_request is not None:
-            return "Wait for the instrument to finish loading before installing the update. Choose Cancel to return to OpenPiano."
-        if self._recorder.is_recording or self._recording_save_active or self._piano_download_active or self._audio_handoff:
-            return "Finish the current recording, export or instrument download before installing the update. Choose Cancel to return to OpenPiano."
-        return ""
-
-    def _confirm_update_recording(self) -> bool:
-        if not self._recorder.has_take() or self._update_take_saved:
-            return True
-        prompt = QMessageBox(self.window)
-        with self.window._transient_dialog(prompt):
-            prompt.setOption(QMessageBox.Option.DontUseNativeDialog, True)
-            prompt.setWindowTitle("Save recording before updating?")
-            prompt.setWindowIcon(self.window.windowIcon())
-            prompt.setText("This recording has not been saved. Save it before installing the update?")
-            prompt.setTextFormat(Qt.TextFormat.PlainText)
-            prompt.setStandardButtons(QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
-            prompt.setDefaultButton(QMessageBox.Save)
-            prompt.setStyleSheet(get_update_dialog(self.window).styleSheet())
-            answer = prompt.exec()
-        if answer == QMessageBox.Save:
-            self._on_save_recording_requested()
-            return False
-        if answer == QMessageBox.Discard:
-            return True
-        return False
 
     @staticmethod
     def _safe_call(action: Callable[[], None]) -> None:
@@ -3183,15 +2858,11 @@ class PianoAppController(QObject):
             return
         self._is_shutdown = True
         self._keyboard_layout_monitor.close()
-        self._update_stop_event.set()
         self._recording_save_stop_event.set()
         self._piano_download_stop.set()
         self._piano_download_active = False
         self._midi_dropdown_refresh_active = False
         self._recording_save_active = False
-        with self._update_lock:
-            self._update_check_active = False
-            self._update_install_active = False
 
         if self._stats_timer.isActive():
             self._stats_timer.stop()
@@ -3220,13 +2891,10 @@ class PianoAppController(QObject):
         self._safe_call(lambda: self.window.set_recording_elapsed(0))
         self._safe_call(self._stop_all_notes)
         self._audio_session.close()
-        self._safe_call(self.window.close_update_progress)
         self._safe_call(lambda: self.window.set_recording_save_busy(False))
         self._safe_call(self._persist_settings_now)
 
     def run(self) -> None:
-        self.window._update_install_gate = self._update_blocked_reason
-        self.window._update_install_confirm = self._confirm_update_recording
         self.window.show_at_position_or_centered(self._window_x, self._window_y, self._window_width, self._window_height, self._window_maximized)
         QTimer.singleShot(400, self._post_startup_prompts)
 
