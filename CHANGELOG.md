@@ -6,6 +6,34 @@ and stays under GPL-3.0. Versioning: the fork uses normal semantic
 versions continuing from the upstream base (first fork release: 2.1.0,
 based on upstream 2.0.2), so installer/version comparisons stay sane.
 
+## [2.1.1] - 2026-12-11
+
+Final-audit fixes on top of 2.1.0 (full line-by-line review of the
+repo, app code, website, build and release).
+
+### Fixed
+- Steinway D-274 download can now be cancelled, its status text is
+  visible, and a corrupt/incomplete download no longer dead-ends the
+  app ("installed" is verified by size, not just filename).
+- "Add a sound" validates the file, cleans up partial copies, and
+  reports honestly whether the new sound was selected.
+- Recording export without a file extension now writes MIDI (not WAV).
+- Tutorial taught the Space sustain key backwards; wording and targets
+  corrected.
+- A saved MIDI input device is remembered even if unplugged at launch.
+- Instrument discovery failures now warn instead of failing silently.
+- Reset is blocked while recording (no state desync); dead code and a
+  `_metadata` KeyError removed.
+- Website: social/OG metadata, canonical URL, `<main>` landmark and
+  ARIA fixes; version, SmartScreen steps and D-274 source stated.
+- Docs/notices: complete THIRD_PARTY_NOTICES (FluidSynth/GLib/
+  libsndfile, SDL3, PySide6/Qt, mido/rtmidi, CPython, PyInstaller),
+  shipped inside the bundle; installer version metadata added.
+- Build workflow hardened: least-privilege token (release job split),
+  checkout credentials not persisted, bundled GrandPiano.sf2 asserted
+  by SHA-256 in the frozen bundle, tag must match APP_VERSION, exact
+  release asset names with fail-on-unmatched.
+
 ## [2.1.0] - 2026-12-11
 
 First fork release, based on upstream 2.0.2.
