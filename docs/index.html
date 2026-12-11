@@ -13,6 +13,7 @@
     --indigo:#3b3bb3; --petrol:#0e6e6e; --yellow:#f2c230; --line:#e6e2d8;
   }
   *{box-sizing:border-box}
+  html,body{overflow-x:clip}
   body{
     margin:0; color:var(--ink); background:var(--bg);
     background-image:radial-gradient(#d9d4c7 1px, transparent 1px);
@@ -29,9 +30,9 @@
   nav a{margin-left:18px; text-decoration:none; color:var(--muted); font-size:.95rem}
   nav a:hover{color:var(--indigo)}
   .hero{padding:44px 0 20px; text-align:center}
-  .hero h1{font-size:2.7rem}
-  .hero p.lead{font-size:1.18rem; color:var(--muted); max-width:640px; margin:0 auto 26px}
-  .btn{display:inline-block; padding:13px 26px; border-radius:12px; text-decoration:none; font-weight:600; margin:4px}
+  .hero h1{font-size:clamp(2rem, 8vw, 2.7rem)}
+  .hero p.lead{font-size:clamp(1.02rem, 4.5vw, 1.18rem); color:var(--muted); max-width:640px; margin:0 auto 26px}
+  .btn{display:inline-block; max-width:100%; text-align:center; padding:13px 26px; border-radius:12px; text-decoration:none; font-weight:600; margin:4px}
   .btn-primary{background:var(--indigo); color:#fff}
   .btn-primary:hover{background:#2f2f96}
   .btn-ghost{background:var(--card); color:var(--ink); border:1.5px solid var(--line)}
@@ -40,7 +41,7 @@
   .keys svg{width:100%; height:auto; display:block}
   .caption{color:var(--muted); font-size:.88rem; text-align:center}
   section{padding:38px 0 6px}
-  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px}
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:16px}
   .card{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px 22px}
   .card h3{font-size:1.12rem}
   .card p{margin:0; color:var(--muted)}
@@ -58,6 +59,19 @@
   details p{color:var(--muted); margin:.5em 0 0}
   .note{border-left:4px solid var(--yellow); background:#fffbe9; border-radius:0 12px 12px 0; padding:14px 18px; margin:16px 0}
   footer{margin-top:52px; padding:28px 0 40px; border-top:1px solid var(--line); color:var(--muted); font-size:.93rem}
+  code{overflow-wrap:anywhere}
+  img,svg{max-width:100%}
+  @media (max-width:640px){
+    .wrap{padding:0 16px}
+    header{flex-direction:column; align-items:flex-start; padding-top:20px}
+    nav{display:flex; flex-wrap:wrap; gap:6px 16px}
+    nav a{margin-left:0}
+    .hero{padding:28px 0 14px}
+    .btn{padding:12px 20px}
+    section{padding-top:28px}
+    ol.steps li{padding:14px 16px 14px 56px}
+    ol.steps li::before{left:14px}
+  }
 </style>
 </head>
 <body>
