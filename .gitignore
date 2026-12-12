@@ -31,3 +31,13 @@ OpenPiano-*-portable.zip
 # ...but keep the bundled-piano sidecar + license notice tracked
 !/OpenPiano/soundfonts/GrandPiano.sf2.json
 !/OpenPiano/soundfonts/YDP-GrandPiano-LICENSE.txt
+
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+credentials*.json
