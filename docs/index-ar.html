@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenPiano — اعزف بيانو بكيبورد الكمبيوتر</title>
+<meta name="description" content="OpenPiano من أحمد العسال: بيانو مجاني لويندوز يعمل بالكامل من غير إنترنت، تعزف عليه بكيبورد الكمبيوتر. نافذة قابلة لتغيير الحجم، مناسب للمبتدئين، وأصوات SoundFont واقعية.">
+<link rel="canonical" href="https://el3ssal.github.io/OpenPiano/index-ar.html">
+<link rel="alternate" hreflang="en" href="https://el3ssal.github.io/OpenPiano/">
+<link rel="alternate" hreflang="ar" href="https://el3ssal.github.io/OpenPiano/index-ar.html">
+<meta name="theme-color" content="#f7f6f2">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_EG">
+<meta property="og:title" content="OpenPiano — اعزف بيانو بكيبورد الكمبيوتر">
+<meta property="og:description" content="OpenPiano من أحمد العسال: بيانو مجاني لويندوز يعمل بالكامل من غير إنترنت، تعزف عليه بكيبورد الكمبيوتر.">
+<meta property="og:url" content="https://el3ssal.github.io/OpenPiano/index-ar.html">
+<meta property="og:image" content="https://el3ssal.github.io/OpenPiano/social-card.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="OpenPiano — اعزف بيانو بكيبورد الكمبيوتر">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="OpenPiano — اعزف بيانو بكيبورد الكمبيوتر">
+<meta name="twitter:description" content="بيانو مجاني لويندوز يعمل من غير إنترنت وتعزف عليه بكيبورد الكمبيوتر، من أحمد العسال.">
+<meta name="twitter:image" content="https://el3ssal.github.io/OpenPiano/social-card.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root{
+    --bg:#f7f6f2; --card:#fffefa; --ink:#23232b; --muted:#5b5b66;
+    --indigo:#3b3bb3; --petrol:#0e6e6e; --yellow:#f2c230; --line:#e6e2d8;
+  }
+  *{box-sizing:border-box}
+  html,body{overflow-x:clip}
+  body{
+    margin:0; color:var(--ink); background:var(--bg);
+    background-image:radial-gradient(#d9d4c7 1px, transparent 1px);
+    background-size:22px 22px;
+    font-family:"Segoe UI", system-ui, -apple-system, sans-serif;
+    line-height:1.7;
+  }
+  h1,h2,h3{font-family:Georgia,"Times New Roman",serif; line-height:1.35; margin:0 0 .4em}
+  a{color:var(--indigo)}
+  a:focus-visible,summary:focus-visible{outline:3px solid var(--petrol); outline-offset:2px; border-radius:4px}
+  .wrap{max-width:960px; margin:0 auto; padding:0 20px}
+  header{padding:28px 0 8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px}
+  .brand{font-family:Georgia,serif; font-size:1.35rem; font-weight:700}
+  .brand span{color:var(--petrol)}
+  nav a{padding:6px 2px; margin-inline-start:18px; text-decoration:none; color:var(--muted); font-size:.95rem}
+  nav a:hover{color:var(--indigo)}
+  .hero{padding:44px 0 20px; text-align:center}
+  .hero h1{font-size:clamp(2rem, 8vw, 2.7rem)}
+  .hero p.lead{font-size:clamp(1.02rem, 4.5vw, 1.18rem); color:var(--muted); max-width:640px; margin:0 auto 26px}
+  .btn{display:inline-block; max-width:100%; text-align:center; padding:13px 26px; border-radius:12px; text-decoration:none; font-weight:600; margin:4px}
+  .btn-primary{background:var(--indigo); color:#fff}
+  .btn-primary:hover{background:#2f2f96}
+  .btn-ghost{background:var(--card); color:var(--ink); border:1.5px solid var(--line)}
+  .btn-ghost:hover{border-color:var(--petrol); color:var(--petrol)}
+  .keys{margin:34px auto 6px; max-width:760px}
+  .keys svg{width:100%; height:auto; display:block}
+  .caption{color:var(--muted); font-size:.88rem; text-align:center}
+  section{padding:38px 0 6px}
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:16px}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px 22px}
+  .card h3{font-size:1.12rem}
+  .card p{margin:0; color:var(--muted)}
+  .tag{display:inline-block; background:var(--yellow); color:#3a2f00; border-radius:999px; padding:1px 11px; font-size:.8rem; font-weight:700; margin-bottom:8px}
+  .tag.petrol{background:#d3ecec; color:var(--petrol)}
+  .tag.indigo{background:#e1e1f7; color:var(--indigo)}
+  ol.steps{counter-reset:step; list-style:none; padding:0}
+  ol.steps li{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 62px 16px 20px; margin-bottom:12px; position:relative}
+  ol.steps li::before{counter-increment:step; content:counter(step); position:absolute; right:18px; top:14px;
+    width:30px; height:30px; border-radius:50%; background:var(--petrol); color:#fff; font-weight:700;
+    display:flex; align-items:center; justify-content:center}
+  kbd{background:#fff; border:1px solid var(--line); border-bottom-width:3px; border-radius:6px; padding:0 7px; font-family:inherit; font-size:.92em}
+  details{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 20px; margin-bottom:10px}
+  summary{cursor:pointer; font-weight:600}
+  details p{color:var(--muted); margin:.5em 0 0}
+  .note{border-right:4px solid var(--yellow); background:#fffbe9; border-radius:12px 0 0 12px; padding:14px 18px; margin:16px 0}
+  footer{margin-top:52px; padding:28px 0 40px; border-top:1px solid var(--line); color:var(--muted); font-size:.93rem}
+  code{overflow-wrap:anywhere; direction:ltr; unicode-bidi:embed}
+  img,svg{max-width:100%}
+  @media (max-width:640px){
+    .wrap{padding:0 16px}
+    header{flex-direction:column; align-items:flex-start; padding-top:20px}
+    nav{display:flex; flex-wrap:wrap; gap:6px 16px}
+    nav a{margin-inline-start:0}
+    .hero{padding:28px 0 14px}
+    .btn{padding:12px 20px}
+    section{padding-top:28px}
+    ol.steps li{padding:14px 56px 14px 16px}
+    ol.steps li::before{right:14px}
+  }
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+  :focus-visible{outline:3px solid var(--petrol);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">Open<span>Piano</span></div>
+    <nav>
+      <a href="#features">المميزات</a>
+      <a href="#download">التحميل</a>
+      <a href="#sounds">الأصوات</a>
+      <a href="#start">البداية</a>
+      <a href="#faq">أسئلة شائعة</a>
+      <a href="https://github.com/el3ssal/OpenPiano">GitHub</a>
+      <a href="index.html" hreflang="en" lang="en">English</a>
+    </nav>
+  </header>
+
+  <main>
+  <div class="hero">
+    <h1>اعزف بيانو<br>بكيبورد الكمبيوتر.</h1>
+    <p class="lead">بيانو مجاني لويندوز يعمل بالكامل من غير إنترنت. مش محتاج
+    خبرة في البيانو ولا كيبورد خارجي — ثبّت البرنامج وافتحه واضغط
+    المفاتيح اللي ظاهرة على الشاشة.</p>
+    <a class="btn btn-primary" href="https://github.com/el3ssal/OpenPiano/releases/download/v2.1.1/OpenPianoSetup.exe">حمّل لويندوز</a>
+    <a class="btn btn-ghost" href="#start">أنا مبتدئ — أبدأ من هنا</a>
+
+    <div class="keys" aria-hidden="true">
+      <svg viewBox="0 0 760 190">
+        <rect x="2" y="2" width="756" height="186" rx="14" fill="#fffefa" stroke="#e6e2d8"/>
+        <g fill="#ffffff" stroke="#d8d2c4">
+          <rect x="14" y="16" width="50" height="158" rx="5"/><rect x="66" y="16" width="50" height="158" rx="5"/>
+          <rect x="118" y="16" width="50" height="158" rx="5"/><rect x="170" y="16" width="50" height="158" rx="5"/>
+          <rect x="222" y="16" width="50" height="158" rx="5"/><rect x="274" y="16" width="50" height="158" rx="5"/>
+          <rect x="326" y="16" width="50" height="158" rx="5"/><rect x="378" y="16" width="50" height="158" rx="5" fill="#fdf3d0"/>
+          <rect x="430" y="16" width="50" height="158" rx="5"/><rect x="482" y="16" width="50" height="158" rx="5"/>
+          <rect x="534" y="16" width="50" height="158" rx="5"/><rect x="586" y="16" width="50" height="158" rx="5"/>
+          <rect x="638" y="16" width="50" height="158" rx="5"/><rect x="690" y="16" width="50" height="158" rx="5"/>
+        </g>
+        <g fill="#26262e">
+          <rect x="50" y="16" width="30" height="98" rx="4"/><rect x="102" y="16" width="30" height="98" rx="4"/>
+          <rect x="206" y="16" width="30" height="98" rx="4"/><rect x="258" y="16" width="30" height="98" rx="4"/>
+          <rect x="310" y="16" width="30" height="98" rx="4"/><rect x="414" y="16" width="30" height="98" rx="4"/>
+          <rect x="466" y="16" width="30" height="98" rx="4"/><rect x="570" y="16" width="30" height="98" rx="4"/>
+          <rect x="622" y="16" width="30" height="98" rx="4"/><rect x="674" y="16" width="30" height="98" rx="4"/>
+        </g>
+        <g font-family="Segoe UI, sans-serif" font-size="15" fill="#5b5b66" text-anchor="middle">
+          <text x="39" y="162">A</text><text x="91" y="162">S</text><text x="143" y="162">D</text>
+          <text x="195" y="162">F</text><text x="247" y="162">G</text><text x="299" y="162">H</text>
+          <text x="351" y="162">J</text><text x="403" y="162" fill="#8a6d00" font-weight="700">K</text>
+          <text x="455" y="162">L</text><text x="507" y="162">;</text>
+        </g>
+      </svg>
+    </div>
+    <p class="caption">رسم توضيحي — كل مفتاح بيانو في البرنامج مكتوب عليه مفتاح الكمبيوتر اللي بيعزفه.</p>
+  </div>
+
+  <section id="features">
+    <h2>المميزات</h2>
+    <div class="grid">
+      <div class="card"><span class="tag">جديد في النسخة دي</span>
+        <h3>نافذة بتكبر وتصغر</h3>
+        <p>خلّي البيانو على قد شاشتك. المفاتيح بتتمدد مع النافذة،
+        والحجم بيتحفظ للمرة الجاية.</p></div>
+      <div class="card"><span class="tag indigo">مناسب للمبتدئين</span>
+        <h3>كلام بسيط وشرح على كل زر</h3>
+        <p>«قوة النغمة» بدل المصطلحات المعقدة، وشرح قصير على كل
+        عنصر تحكم أساسي، ودليل تعليمي مكتوب للي بيعزفوا بكيبورد
+        الكمبيوتر.</p></div>
+      <div class="card"><span class="tag petrol">من غير إنترنت</span>
+        <h3>عزف وتسجيل أوفلاين</h3>
+        <p>من غير حساب ومن غير إنترنت للعزف. سجّل واحفظ التسجيل
+        MIDI قابل للتعديل أو صوت WAV.</p></div>
+      <div class="card"><h3>61 أو 88 مفتاح</h3>
+        <p>ابدأ بالبيانو الأصغر 61 مفتاح اللي يناسب أغلب الكيبوردات،
+        أو بدّل لبيانو كامل 88 مفتاح. تسميات المفاتيح بتتبع لغة
+        كيبورد ويندوز، والربط قابل للتخصيص.</p></div>
+      <div class="card"><h3>واجهة هادية ونضيفة</h3>
+        <p>الأساسيات قدامك والإعدادات المتقدمة مستخبية بهدوء،
+        تمرير سلس، وثيم فاتح وداكن.</p></div>
+      <div class="card"><h3>كيبورد MIDI اختياري</h3>
+        <p>عندك كيبورد MIDI؟ وصّله واعزف. ما عندكش؟ كيبورد
+        الكمبيوتر والماوس كفاية.</p></div>
+    </div>
+  </section>
+
+  <section id="download">
+    <h2>التحميل</h2>
+    <p><strong>الإصدار 2.1.1</strong> لويندوز 64-bit. المثبّت بيشتغل
+    على مستوى المستخدم، فمش محتاج صلاحيات مسؤول.</p>
+    <div class="grid">
+      <div class="card"><span class="tag">الموصى به</span>
+        <h3>المثبّت</h3>
+        <p><strong>OpenPianoSetup.exe</strong> — تثبيت ويندوز عادي
+        باختصار في قائمة ابدأ وأداة إلغاء تثبيت.</p>
+        <p style="margin-top:12px"><a class="btn btn-primary" href="https://github.com/el3ssal/OpenPiano/releases/download/v2.1.1/OpenPianoSetup.exe">حمّل المثبّت</a></p></div>
+      <div class="card"><span class="tag petrol">من غير تثبيت</span>
+        <h3>نسخة محمولة zip</h3>
+        <p>فك الضغط في أي مكان وشغّل <strong>OpenPiano.exe</strong>.
+        الإعدادات وأصواتك بتتحفظ في <code>%LOCALAPPDATA%\OpenPiano</code>.</p>
+        <p style="margin-top:12px"><a class="btn btn-ghost" href="https://github.com/el3ssal/OpenPiano/releases/download/v2.1.1/OpenPiano-2.1.1-portable.zip">حمّل النسخة المحمولة</a></p></div>
+    </div>
+    <p>اتأكد من التحميل بمقارنته بـ <a href="https://github.com/el3ssal/OpenPiano/releases/download/v2.1.1/SHA256SUMS">SHA256SUMS</a> من نفس الإصدار. كل الإصدارات: <a href="https://github.com/el3ssal/OpenPiano/releases">Releases</a>.</p>
+    <div class="note"><strong>عن تحذير SmartScreen:</strong> النسخة دي
+    غير موقّعة رقميًا، فويندوز ممكن يقول إن الناشر غير معروف
+    («Windows protected your PC»). ده متوقع مع البرامج مفتوحة المصدر
+    غير الموقّعة. للمتابعة اضغط <strong>More info</strong> وبعدين
+    <strong>Run anyway</strong>. حمّل بس من صفحة Releases بتاعة المشروع
+    ده — أو ابنيه بنفسك من المصدر؛ الـ workflow في الريبو بيوريك
+    كل خطوة.</div>
+  </section>
+
+  <section id="sounds">
+    <h2>الأصوات</h2>
+    <div class="grid">
+      <div class="card"><span class="tag">واقعي</span>
+        <h3>بيانو Steinway D-274 الكبير</h3>
+        <p>حمّله مرة واحدة من جوه البرنامج (الإعدادات، حوالي 400 MB)،
+        وبعدها يشتغل أوفلاين على طول. مسجل من بيانو Steinway D-274
+        حقيقي. بيتحمّل من خدمة التحميل العامة بتاعة المؤلف الأصلي
+        وبيتأكد منه بـ SHA-256 مثبّت قبل الاستخدام.</p></div>
+      <div class="card"><span class="tag indigo">اختيارك</span>
+        <h3>ضيف صوتك بنفسك</h3>
+        <p>الإعدادات ← <em>ضيف صوت</em> بيختار ملف SoundFont
+        (<code>.sf2</code>/<code>.sf3</code>) من جهازك — أو اسحب
+        الملف على النافذة. بيظهر في قائمة الآلات.</p></div>
+      <div class="card"><h3>شكّل الصوت</h3>
+        <p>منزلقات بسيطة لمستوى الصوت وقوة النغمة وإزاحة الطبقة
+        والاستمرارية (النغمة بتفضل ترن قد إيه)، وكل واحد بشرح
+        بسيط عند الوقوف عليه.</p></div>
+    </div>
+    <div class="note"><strong>جاهز من أول تشغيل:</strong> صوت بيانو
+    كبير (YDP Grand Piano بترخيص CC BY 3.0 — شوف النسبة تحت) مضمّن
+    في البرنامج، فتقدر تعزف فورًا وبالكامل أوفلاين. Steinway D-274
+    وأصواتك الخاصة إضافات اختيارية.</div>
+  </section>
+
+  <section id="start">
+    <h2>البداية (دقيقتين)</h2>
+    <ol class="steps">
+      <li><strong>ثبّت OpenPiano وافتحه.</strong> لو ويندوز طلّع تحذير
+      SmartScreen شوف الملاحظة اللي فوق.</li>
+      <li><strong>اعزف على طول.</strong> صوت بيانو كبير مضمّن. بعدين
+      لو حبيت افتح الإعدادات وحمّل Steinway D-274 أو استخدم
+      <em>ضيف صوت</em> بملف <code>.sf2</code>/<code>.sf3</code> من عندك.</li>
+      <li><strong>اضغط المفاتيح.</strong> كل مفتاح بيانو مكتوب عليه
+      مفتاح الكمبيوتر بتاعه — جرّب <kbd>A</kbd> <kbd>S</kbd>
+      <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd>. والنقر بالماوس على
+      البيانو بيشتغل كمان.</li>
+      <li>النغمات <strong>بتفضل ترن افتراضيًا</strong> بعد ما تسيب
+      المفتاح. دوس <kbd>Space</kbd> عشان توقف الرنين. (تفضّل أسلوب
+      الدواسة؟ في الإعدادات خيار «امسك Space للاستمرارية» بيقلب ده.)</li>
+      <li><strong>خد الجولة.</strong> زر <em>Tutorial</em> تحت بيشرح
+      كل حاجة في دقيقة.</li>
+    </ol>
+  </section>
+
+  <section id="faq">
+    <h2>أسئلة شائعة</h2>
+    <details><summary>محتاج بيانو حقيقي أو كيبورد MIDI؟</summary>
+      <p>لا. كيبورد الكمبيوتر (والماوس) هو الآلة. كيبورد MIDI مدعوم
+      لو جبت واحد في أي وقت.</p></details>
+    <details><summary>بيشتغل من غير إنترنت؟</summary>
+      <p>أيوه — العزف والتسجيل محليين بالكامل. الإنترنت بيستخدم بس
+      لو اخترت تحمّل صوت Steinway D-274 (من خدمة التحميل العامة
+      بتاعة المؤلف الأصلي، وبيتأكد منه بـ SHA-256 مثبّت) أو فتحت
+      رابط.</p></details>
+    <details><summary>فيه صوت من أول تشغيل؟</summary>
+      <p>أيوه. البيانو الكبير المضمّن هو YDP Grand Piano SoundFont
+      (عينات Yamaha Disklavier Pro من Zenph Studios لمشروع OLPC؛
+      والـ SoundFont من Roberto Gordo Saez لمشروع FreePats)، بترخيص
+      <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.
+      وتقدر كمان تحمّل Steinway D-274 من الإعدادات أو تضيف ملف
+      <code>.sf2</code>/<code>.sf3</code> من عندك.</p></details>
+    <details><summary>الإعدادات والأصوات بتتحفظ فين؟</summary>
+      <p>في <code>%LOCALAPPDATA%\OpenPiano</code>، للنسخة المثبّتة
+      والمحمولة على حد سواء.</p></details>
+    <details><summary>بيحدّث نفسه بنفسه؟</summary>
+      <p>لا. النسخة دي ما بتحدّثش نفسها أبدًا؛ الإصدارات الجديدة
+      بتتنشر على صفحة GitHub Releases.</p></details>
+    <details><summary>النسخة دي إيه بالظبط؟</summary>
+      <p>نسخة معدّلة من أحمد العسال للبرنامج مفتوح المصدر
+      <a href="https://github.com/Justagwas/OpenPiano">Justagwas/OpenPiano</a>،
+      بنافذة قابلة لتغيير الحجم وتمرير أهدى وكلام مناسب للمبتدئين
+      وإضافة أصوات سهلة. ونفس ترخيص GPL-3.0.</p></details>
+  </section>
+  </main>
+
+  <footer>
+    <p>OpenPiano أنشأه أصلًا
+    <a href="https://github.com/Justagwas/OpenPiano">Justagwas</a> — وكل
+    الفضل في البرنامج الأصلي يرجع لمؤلفه.
+    النسخة دي بيصونها أحمد العسال لاستخدامه الشخصي وبيشاركها مع أي
+    حد يلاقيها مفيدة.</p>
+    <p>مجاني ومفتوح المصدر بترخيص
+    <a href="https://github.com/el3ssal/OpenPiano/blob/main/LICENSE">GNU GPL-3.0</a>.
+    الكود المصدري: <a href="https://github.com/el3ssal/OpenPiano">github.com/el3ssal/OpenPiano</a>.</p>
+  </footer>
+</div>
+</body>
+</html>

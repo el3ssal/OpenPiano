@@ -8,6 +8,14 @@ based on upstream 2.0.2), so installer/version comparisons stay sane.
 
 ## [Unreleased]
 
+### Added
+- Arabic RTL version of the project website (`docs/index-ar.html`)
+  mirroring the English page, with language-switch links both ways.
+- Ruff lint gate in CI (`ruff.toml`, conservative error-only rules)
+  and a hash-pinned `OpenPiano/requirements.lock` (Windows, Python
+  3.12; runtime deps + PyInstaller) that CI installs with
+  `--require-hashes`.
+
 ### Changed
 - Separate identity from upstream installs: settings and user
   soundfonts now live in `%LOCALAPPDATA%\OpenPianoEl3ssal` (was the
@@ -52,6 +60,21 @@ repo, app code, website, build and release).
   checkout credentials not persisted, bundled GrandPiano.sf2 asserted
   by SHA-256 in the frozen bundle, tag must match APP_VERSION, exact
   release asset names with fail-on-unmatched.
+
+Download assets for 2.1.1: `OpenPianoSetup.exe` (installer,
+recommended) and `OpenPiano-2.1.1-portable.zip` (unzip and run
+`OpenPiano.exe`), plus `SHA256SUMS`. The build is not code-signed, so
+Windows SmartScreen may warn about an unknown publisher — expected
+for unsigned open-source software; only download from this repo's
+Releases page. A grand piano sound is included from the first run,
+fully offline: YDP Grand Piano (Yamaha Disklavier Pro samples by
+Zenph Studios for OLPC; SoundFont by Roberto Gordo Saez for the
+FreePats project), CC BY 3.0. Optionally download the Steinway D-274
+in Settings (~400 MB once, from the original author's public download
+service, verified against a pinned SHA-256) or add your own
+`.sf2`/`.sf3` sound. This fork does not auto-update.
+(Formerly `RELEASE_NOTES.md`, merged here so release notes live in
+one file.)
 
 ## [2.1.0] - 2026-12-11
 
