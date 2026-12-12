@@ -12,7 +12,12 @@
 <meta property="og:description" content="OpenPiano by Ahmed Elassal: a free, offline Windows piano you play with your computer keyboard. Resizable window, beginner-friendly, realistic SoundFont sounds.">
 <meta property="og:url" content="https://el3ssal.github.io/OpenPiano/">
 <meta property="og:image" content="https://el3ssal.github.io/OpenPiano/social-card.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="OpenPiano — play piano with your computer keyboard">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="OpenPiano — play piano with your computer keyboard">
+<meta name="twitter:description" content="A free, offline Windows piano you play with your computer keyboard, by Ahmed Elassal.">
 <meta name="twitter:image" content="https://el3ssal.github.io/OpenPiano/social-card.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -82,6 +87,8 @@
     ol.steps li{padding:14px 16px 14px 56px}
     ol.steps li::before{left:14px}
   }
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+  :focus-visible{outline:3px solid var(--petrol);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -104,7 +111,7 @@
     <p class="lead">A free Windows piano that works fully offline. No piano
     experience needed, no external keyboard required — just install, open,
     and press the keys shown on screen.</p>
-    <a class="btn btn-primary" href="https://github.com/el3ssal/OpenPiano/releases">Download for Windows</a>
+    <a class="btn btn-primary" href="https://github.com/el3ssal/OpenPiano/releases/download/2.1.1/OpenPianoSetup.exe">Download for Windows</a>
     <a class="btn btn-ghost" href="#start">I'm a beginner — start here</a>
 
     <div class="keys" aria-hidden="true">
@@ -175,13 +182,14 @@
         <h3>Installer</h3>
         <p><strong>OpenPianoSetup.exe</strong> — a normal Windows setup with
         Start-menu shortcut and uninstaller.</p>
-        <p style="margin-top:12px"><a class="btn btn-primary" href="https://github.com/el3ssal/OpenPiano/releases">Get it from Releases</a></p></div>
+        <p style="margin-top:12px"><a class="btn btn-primary" href="https://github.com/el3ssal/OpenPiano/releases/download/2.1.1/OpenPianoSetup.exe">Download installer</a></p></div>
       <div class="card"><span class="tag petrol">No install</span>
         <h3>Portable zip</h3>
         <p>Unzip anywhere and run <strong>OpenPiano.exe</strong>. Settings and
         your sounds are still kept in <code>%LOCALAPPDATA%\OpenPiano</code>.</p>
-        <p style="margin-top:12px"><a class="btn btn-ghost" href="https://github.com/el3ssal/OpenPiano/releases">Get it from Releases</a></p></div>
+        <p style="margin-top:12px"><a class="btn btn-ghost" href="https://github.com/el3ssal/OpenPiano/releases/download/2.1.1/OpenPiano-2.1.1-portable.zip">Download portable zip</a></p></div>
     </div>
+    <p>Verify your download against <a href="https://github.com/el3ssal/OpenPiano/releases/download/2.1.1/SHA256SUMS">SHA256SUMS</a> from the same release. All versions: <a href="https://github.com/el3ssal/OpenPiano/releases">Releases</a>.</p>
     <div class="note"><strong>About the SmartScreen warning:</strong> this
     build is not code-signed, so Windows may say the publisher is unknown
     ("Windows protected your PC"). That is expected for unsigned
