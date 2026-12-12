@@ -6,6 +6,8 @@
 computer keyboard, your mouse, or a MIDI controller. Fully offline,
 no account, free and open source.**
 
+![OpenPiano main window, light theme](assets/screenshots/openpiano-05-main-light-english.png)
+
 > This is Ahmed Elassal's version of OpenPiano, built on the original
 > open-source [Justagwas/OpenPiano](https://github.com/Justagwas/OpenPiano)
 > (all credit for the original application goes to its author,
@@ -146,3 +148,10 @@ reporting on this repository instead of a public issue.
 
 Licensed under the GNU General Public License v3.0 (GPL-3.0).
 See [LICENSE](LICENSE).
+
+## Screenshots
+
+![openpiano-01-main-dark](assets/screenshots/openpiano-01-main-dark.png)
+![openpiano-02-sound-settings](assets/screenshots/openpiano-02-sound-settings.png)
+![openpiano-03-style-settings-dark](assets/screenshots/openpiano-03-style-settings-dark.png)
+![openpiano-04-style-settings-light](assets/screenshots/openpiano-04-style-settings-light.png)
