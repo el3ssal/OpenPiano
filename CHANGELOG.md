@@ -32,6 +32,11 @@ based on upstream 2.0.2), so installer/version comparisons stay sane.
 - Unit tests for pure logic added (`OpenPiano/tests/`), run in CI.
 - Future releases will include a `SHA256SUMS` checksum asset;
   build inputs pinned further (see workflow).
+- CI installer build now pins Inno Setup 6.7.4: downloaded from the
+  official jrsoftware/issrc release `is-6_7_4`, SHA-256 verified
+  (`a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c`)
+  before use, installed in isolation — no unpinned Chocolatey install
+  and no reliance on the runner image's preinstalled version.
 
 ## [2.1.1] - 2026-12-11
 

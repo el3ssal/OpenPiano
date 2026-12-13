@@ -146,14 +146,36 @@ jobs:
         run: |
           Compress-Archive -Path dist/OpenPiano/* -DestinationPath "OpenPiano-${{ steps.version.outputs.version }}-portable.zip" -Force
 
-      - name: Build Inno Setup installer
+      - name: Build Inno Setup installer (pinned Inno Setup 6.7.4)
         shell: pwsh
+        env:
+          # Pinned build tool: official jrsoftware/issrc GitHub release
+          # is-6_7_4 (2026-10-28). SHA-256 verified against the release
+          # asset digest published by GitHub for that release and against
+          # a locally downloaded copy (2026-12-13). To upgrade: bump both
+          # values together from the official release, never a mirror or
+          # an unpinned package-manager install.
+          INNO_SETUP_VERSION: "6.7.4"
+          INNO_SETUP_SHA256: "a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c"
         run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) {
-            choco install innosetup -y --no-progress
+          $installer = Join-Path $env:RUNNER_TEMP "innosetup-$env:INNO_SETUP_VERSION.exe"
+          $url = "https://github.com/jrsoftware/issrc/releases/download/is-$($env:INNO_SETUP_VERSION.Replace('.', '_'))/innosetup-$env:INNO_SETUP_VERSION.exe"
+          Invoke-WebRequest -Uri $url -OutFile $installer
+          $actual = (Get-FileHash $installer -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $env:INNO_SETUP_SHA256) {
+            throw "Inno Setup $env:INNO_SETUP_VERSION SHA-256 mismatch: expected $env:INNO_SETUP_SHA256, got $actual"
           }
-          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found" }
+          # Install into an isolated folder so a different Inno Setup
+          # version preinstalled on the runner image can never be used.
+          $innoDir = Join-Path $env:RUNNER_TEMP "InnoSetup-$env:INNO_SETUP_VERSION"
+          $proc = Start-Process -FilePath $installer -Wait -PassThru -ArgumentList @(
+            "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-",
+            "/DIR=$innoDir"
+          )
+          if ($proc.ExitCode -ne 0) { throw "Inno Setup install failed with exit code $($proc.ExitCode)" }
+          $iscc = Join-Path $innoDir "ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found in $innoDir" }
+          Write-Host "ISCC: $iscc (file version $((Get-Item $iscc).VersionInfo.FileVersion))"
           & $iscc "/DMyAppVersion=${{ steps.version.outputs.version }}" installer/OpenPiano.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem dist-installer | Format-Table Name, Length

@@ -59,6 +59,17 @@ py -m pip install -r requirements.txt
 py OpenPiano.py
 ```
 
+Building the Windows installer locally needs Inno Setup **6.7.4**
+(the version CI pins): download `innosetup-6.7.4.exe` only from the
+official
+[jrsoftware/issrc release `is-6_7_4`](https://github.com/jrsoftware/issrc/releases/tag/is-6_7_4)
+and verify its SHA-256 is
+`a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c`
+(`Get-FileHash .\innosetup-6.7.4.exe -Algorithm SHA256`) before
+installing it. Then compile `installer/OpenPiano.iss` with that
+version's `ISCC.exe`. Do not substitute an unpinned Chocolatey or
+runner-preinstalled Inno Setup in CI.
+
 ## Code Guidelines
 
 - Keep changes scoped.
