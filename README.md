@@ -124,7 +124,16 @@ py OpenPiano.py
 The Windows installer and portable zip are built by GitHub Actions
 (`.github/workflows/build-windows.yml`, Inno Setup script in
 `installer/OpenPiano.iss`). Tagging `v*` attaches both to a GitHub
-Release.
+Release. CI does not use whatever Inno Setup happens to be on the
+runner: it downloads the pinned Inno Setup **6.7.4** installer from
+the official
+[jrsoftware/issrc release `is-6_7_4`](https://github.com/jrsoftware/issrc/releases/tag/is-6_7_4),
+verifies its SHA-256
+(`a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c`)
+before running it, and installs it into an isolated folder. For a
+local installer build, use that same version and verify the same
+hash; upgrading Inno Setup means bumping the version and hash
+together in the workflow and here.
 
 Useful entry points: application entry `OpenPiano/OpenPiano.py`, app
 constants `OpenPiano/openpiano/core/config.py`, settings
