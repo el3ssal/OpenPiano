@@ -16,8 +16,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from openpiano.core import settings_store
 from openpiano.core.audio_levels import normalize_volume
+from openpiano.core.instrument_registry import InstrumentInfo, is_deletable_user_sound
 from openpiano.core.config import DATA_DIR_NAME, STAT_TITLES, normalize_ui_scale
 from openpiano.core.music_logic import clamp_transposed_note, sustain_hold_ms
+from openpiano.core.native_audio import parse_output_devices
 from openpiano.core.normalize import clamp_float, clamp_int, quantize_step
 from openpiano.core.stats_logic import collect_stats_values, trim_kps_events
 
@@ -72,6 +74,51 @@ class StatsTests(unittest.TestCase):
         self.assertEqual(STAT_TITLES["polyphony"], "Notes sounding")
 
 
+class DeletableUserSoundTests(unittest.TestCase):
+    def _item(self, path: Path, source: str) -> InstrumentInfo:
+        return InstrumentInfo(
+            id=f"{source}:{path.name.lower()}",
+            name=path.stem,
+            path=path,
+            source=source,  # type: ignore[arg-type]
+        )
+
+    def test_user_sound_in_user_dir_is_deletable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            user_dir = Path(tmp) / "soundfonts"
+            user_dir.mkdir()
+            for name in ("Mine.sf2", "Other.SF3"):
+                item = self._item(user_dir / name, "localappdata")
+                self.assertTrue(is_deletable_user_sound(item, user_dir), name)
+
+    def test_builtin_is_never_deletable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            user_dir = Path(tmp) / "soundfonts"
+            user_dir.mkdir()
+            # Even a builtin item pointing inside the user folder is refused.
+            item = self._item(user_dir / "GrandPiano.sf2", "builtin")
+            self.assertFalse(is_deletable_user_sound(item, user_dir))
+
+    def test_outside_user_dir_is_not_deletable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            user_dir = Path(tmp) / "soundfonts"
+            user_dir.mkdir()
+            elsewhere = self._item(Path(tmp) / "Mine.sf2", "localappdata")
+            self.assertFalse(is_deletable_user_sound(elsewhere, user_dir))
+            nested_dir = user_dir / "nested"
+            nested_dir.mkdir()
+            nested = self._item(nested_dir / "Mine.sf2", "localappdata")
+            self.assertFalse(is_deletable_user_sound(nested, user_dir))
+
+    def test_bad_suffix_is_not_deletable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            user_dir = Path(tmp) / "soundfonts"
+            user_dir.mkdir()
+            for name in ("Mine.wav", "Mine.sf2.json", "Mine"):
+                item = self._item(user_dir / name, "localappdata")
+                self.assertFalse(is_deletable_user_sound(item, user_dir), name)
+
+
 class SettingsMigrationTests(unittest.TestCase):
     def test_legacy_settings_read_once(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -92,6 +139,27 @@ class SettingsMigrationTests(unittest.TestCase):
                          / settings_store.SETTINGS_FILE_NAME).exists())
             finally:
                 settings_store._SETTINGS_DIR_CACHE = None
+
+
+class AudioOutputDeviceTests(unittest.TestCase):
+    def test_parse_output_devices(self):
+        devices = parse_output_devices(
+            "{0.0.0.1}\tSpeakers (Realtek)\t1\n"
+            "{0.0.0.2}\tHeadset Stereo\t0\n"
+            "garbage line\n\tNo id\t0\n")
+        self.assertEqual(len(devices), 2)
+        self.assertTrue(devices[0]["is_default"])
+        self.assertEqual(devices[1]["name"], "Headset Stereo")
+
+    def test_output_device_setting_roundtrip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "settings.json"
+            settings_store.save_settings(settings_store.AppSettings(
+                audio_output_device_id="{0.0.0.2}",
+                audio_output_device_name="Headset Stereo"), path)
+            loaded = settings_store.load_settings(path)
+            self.assertEqual(loaded.audio_output_device_id, "{0.0.0.2}")
+            self.assertEqual(loaded.audio_output_device_name, "Headset Stereo")
 
 
 if __name__ == "__main__":

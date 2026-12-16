@@ -124,7 +124,7 @@ class TutorialFlowService:
             {
                 "id": "sound_section",
                 "title": "Sound Settings",
-                "body": "Simple sound controls: Volume, Note strength (how hard keys are pressed), Pitch shift, and Sustain (how long notes ring). Hover any control for a plain explanation.",
+                "body": "Simple sound controls: Volume, Note strength (how hard keys are pressed), Pitch shift, Sustain (how long notes ring), and Sound output to choose laptop speakers or a headset. Hover any control for a plain explanation.",
                 "target": "sound_section",
             },
             {

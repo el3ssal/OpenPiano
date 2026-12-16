@@ -120,6 +120,31 @@ class AudioEndpointWatch:
             self._handle = None
 
 
+def parse_output_devices(text: str) -> list[dict]:
+    devices = []
+    for line in text.splitlines():
+        parts = line.split("\t")
+        if len(parts) != 3 or not parts[0]:
+            continue
+        devices.append({"id": parts[0], "name": parts[1] or "Audio output",
+                        "is_default": parts[2] == "1"})
+    return devices
+
+
+def list_output_devices() -> list[dict]:
+    """Active Windows playback devices; [] when unavailable (old DLL/non-Windows)."""
+    dll = native_audio_library()
+    if dll is None or not hasattr(dll, "op_wasapi_list_endpoints"):
+        return []
+    dll.op_wasapi_list_endpoints.argtypes = [ctypes.c_wchar_p, ctypes.c_int]
+    dll.op_wasapi_list_endpoints.restype = ctypes.c_int
+    buffer = ctypes.create_unicode_buffer(16384)
+    count = dll.op_wasapi_list_endpoints(buffer, len(buffer))
+    if count <= 0:
+        return []
+    return parse_output_devices(buffer.value)
+
+
 class NativeWasapiDriver:
 
     def __init__(self, limiter, sample_rate: int, periods: int = 3, device_id=None) -> None:

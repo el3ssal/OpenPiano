@@ -126,13 +126,13 @@ class SynthOutput:
         return pcm.tobytes()
 
 
-def start_protected_audio_driver(module, synth, sample_rate: int, *, wasapi_periods=None) -> None:
+def start_protected_audio_driver(module, synth, sample_rate: int, *, wasapi_periods=None, device_id=None) -> None:
     previous = getattr(synth, '_openpiano_output', None)
     output = SynthOutput(module, synth, sample_rate)
     if (wasapi_periods is not None and isinstance(output.limiter, NativePeakLimiter)
             and hasattr(output.limiter.dll, 'op_wasapi_open')):
         try:
-            output.device_output = NativeWasapiDriver(output.limiter, sample_rate, wasapi_periods)
+            output.device_output = NativeWasapiDriver(output.limiter, sample_rate, wasapi_periods, device_id=device_id or None)
         except Exception:
             output.close()
             raise

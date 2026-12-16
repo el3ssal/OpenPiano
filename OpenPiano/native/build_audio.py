@@ -38,7 +38,7 @@ def build(destination: Path | None = None) -> None:
         ], cwd=folder, env=build_env, check=True)
         objects.append(str(obj))
     subprocess.run([
-        str(compiler), '/nologo', '/LD', *objects, 'ole32.lib', 'avrt.lib',
+        str(compiler), '/nologo', '/LD', *objects, 'ole32.lib', 'avrt.lib', 'propsys.lib',
         '/link', '/Brepro', f'/OUT:{folder / "openpiano_audio.dll"}',
         f'/IMPLIB:{folder / "openpiano_audio.lib"}',
     ], cwd=folder, env=build_env, check=True)

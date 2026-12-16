@@ -59,6 +59,22 @@ def ensure_user_fonts_dir() -> Path:
     return target
 
 
+def is_deletable_user_sound(item: InstrumentInfo, user_dir: Path) -> bool:
+    """True only for a user sound file directly inside the user sounds folder.
+
+    The built-in piano is never deletable, and neither is anything outside
+    ``user_dir`` (or in a subfolder of it), whatever its source claims.
+    """
+    if item.source != "localappdata":
+        return False
+    if item.path.suffix.lower() not in SOUNDFONT_EXTENSIONS:
+        return False
+    try:
+        return item.path.resolve().parent == user_dir.resolve()
+    except (OSError, RuntimeError):
+        return False
+
+
 def _safe_label(text: str) -> str:
     if not text:
         return "Unnamed"

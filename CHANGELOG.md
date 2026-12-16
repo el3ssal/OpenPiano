@@ -9,6 +9,26 @@ based on upstream 2.0.2), so installer/version comparisons stay sane.
 ## [Unreleased]
 
 ### Added
+- "Sound output (speakers / headset)" selector (Settings → Sound):
+  choose laptop speakers or a Bluetooth/wired headset and switch live
+  without restarting. The choice is remembered; if the chosen device
+  disconnects, OpenPiano plays through the Windows default and keeps
+  your choice for when it reconnects. Tip: for Bluetooth pick the
+  Stereo entry, not Hands-Free. The native audio helper is now built
+  in CI from source instead of relying on a manually uploaded binary.
+- Sliders now jump to where you click on the track (dragging the knob
+  still works).
+- "Remove selected sound…" (Settings → General, next to "Add a
+  sound…"): removes one of your own added sounds. It is enabled only
+  while a user sound is selected (the built-in Grand Piano can't be
+  removed); after a confirmation naming the file (with an extra
+  warning that the downloaded Steinway D-274 would need its ~400 MB
+  downloaded again), OpenPiano switches to another sound first and
+  only then permanently deletes the sound's file (and its
+  `.sf2.json`/`.sf3.json` sidecar) from
+  `%LOCALAPPDATA%\OpenPianoEl3ssal\soundfonts`. If the switch fails,
+  the file is kept. Removal is refused while sounds are switching, a
+  recording is being saved, or the Steinway download is running.
 - Selective adoption of upstream 2.1.0 (audited, not a blind sync;
   version bumped to 2.2.0): audio output auto-reconnect when the
   Windows output device changes or the display powers off (endpoint
@@ -51,6 +71,16 @@ based on upstream 2.0.2), so installer/version comparisons stay sane.
   (`a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c`)
   before use, installed in isolation — no unpinned Chocolatey install
   and no reliance on the runner image's preinstalled version.
+
+### Fixed
+- The Sheets (book) button in the bottom bar is visible again; a
+  regression test now checks every footer button has a visible icon.
+- Closing the window no longer crashes when a recording exists: the
+  missing recording close-confirmation is implemented, asking (with
+  "No" as the safe default) before closing would lose an unsaved or
+  still-recording take, or interrupt a recording that is being saved.
+  README's user-sounds path corrected to
+  `%LOCALAPPDATA%\OpenPianoEl3ssal\soundfonts`.
 
 ## [2.1.1] - 2026-12-11
 

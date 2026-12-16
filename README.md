@@ -113,7 +113,13 @@ produced).
 - **Your own sounds**: add any compatible `.sf2`/`.sf3` SoundFont
   with Settings → *Add a sound…* or by dragging the file onto the
   window. Added sounds are copied to
-  `%LOCALAPPDATA%\OpenPiano\soundfonts`.
+  `%LOCALAPPDATA%\OpenPianoEl3ssal\soundfonts`. To remove one, select
+  it in Controls → *Instrument*, then use Settings → General →
+  *Remove selected sound…* and confirm: OpenPiano switches to another
+  sound first, then permanently deletes that sound's file from the
+  folder above. The built-in Grand Piano can't be removed, and
+  removing the downloaded Steinway D-274 means downloading its
+  ~400 MB again if you want it back.
 
 ## Building from source
 

@@ -37,6 +37,7 @@ from openpiano.core.instrument_registry import (
     InstrumentInfo,
     discover_instruments,
     ensure_user_fonts_dir,
+    is_deletable_user_sound,
     is_hifi_piano,
     localappdata_fonts_dir,
     select_fallback_instrument,
@@ -169,6 +170,8 @@ class PianoAppController(QObject):
             settings.animation_speed if settings.animation_speed in ANIMATION_PROFILE else "instant"
         )
         self._midi_input_device = str(settings.midi_input_device).strip()
+        self._audio_output_device_id = str(settings.audio_output_device_id or "").strip()
+        self._audio_output_device_name = str(settings.audio_output_device_name or "").strip()
         self._white_key_color = settings.white_key_color
         self._white_key_pressed_color = settings.white_key_pressed_color
         self._black_key_color = settings.black_key_color
@@ -245,6 +248,10 @@ class PianoAppController(QObject):
         self._output_recovery_attempts = 0
         self._output_retry_at = 0.0
         self._audio_request = None
+        # (audio request serial, sound to delete once that request is
+        # playing instead) while a "Remove selected sound" switch is in
+        # flight; the file is only deleted after the switch succeeds.
+        self._pending_sound_delete: tuple[int, InstrumentInfo] | None = None
         self._reset_request_serial = None
         self._startup_fallback_attempted = False
         self._midiNoteOnReady.connect(self._on_midi_note_on)
@@ -384,6 +391,8 @@ class PianoAppController(QObject):
         self.window.statsToggled.connect(self._on_stats_toggled)
         self.window.midiInputDeviceChanged.connect(self._on_midi_input_device_changed)
         self.window.midiInputDropdownOpened.connect(self._on_midi_input_dropdown_opened)
+        self.window.audioOutputDeviceChanged.connect(self._on_audio_output_device_changed)
+        self.window.audioOutputDropdownOpened.connect(self._refresh_audio_output_devices)
         self.window.recordingToggled.connect(self._on_recording_toggled)
         self.window.saveRecordingRequested.connect(self._on_save_recording_requested)
         self.window.allNotesOffRequested.connect(self._on_all_notes_off_requested)
@@ -397,6 +406,7 @@ class PianoAppController(QObject):
         self.window.resetDefaultsRequested.connect(self._on_reset_defaults_requested)
         self.window.pianoDownloadRequested.connect(self._on_piano_download_requested)
         self.window.addSoundRequested.connect(self._on_add_sound_requested)
+        self.window.removeSoundRequested.connect(self._on_remove_sound_requested)
         self.window.soundFilesDropped.connect(self._add_sound_files)
         self.window.pianoDownloadCanceled.connect(self._cancel_piano_download)
         self.window.resetKeyColorsRequested.connect(self._on_reset_key_colors_requested)
@@ -427,6 +437,7 @@ class PianoAppController(QObject):
         self.window.set_key_color("black_key", self._black_key_color)
         self.window.set_key_color("black_key_pressed", self._black_key_pressed_color)
         self.window.set_keybind_edit_mode(self._keybind_edit_active)
+        self._refresh_audio_output_devices()
 
         self._sync_piano_label_visibility()
         self.window.piano_widget.set_piano_style(self._piano_style)
@@ -443,8 +454,13 @@ class PianoAppController(QObject):
         show_key_labels = True if self._keybind_edit_active else self._show_key_labels
         self.window.piano_widget.set_label_visibility(show_key_labels, self._show_note_labels)
 
+    def _make_audio_engine(self):
+        engine = FluidSynthAudioEngine(start_output=False)
+        engine.set_output_device_preference(self._audio_output_device_id)
+        return engine
+
     def _init_audio_engine(self) -> None:
-        factory = (lambda: FluidSynthAudioEngine(start_output=False)) if self._audio_factory is FluidSynthAudioEngine else self._audio_factory
+        factory = self._make_audio_engine if self._audio_factory is FluidSynthAudioEngine else self._audio_factory
         self._audio_session = AudioSession(factory, self.audio_engine, self)
         self._audio_session.prepared.connect(self._on_audio_prepared, Qt.ConnectionType.QueuedConnection)
         self._audio_session.activated.connect(self._on_audio_activated, Qt.ConnectionType.QueuedConnection)
@@ -496,18 +512,46 @@ class PianoAppController(QObject):
                 if result.request.persist:
                     self._unavailable_preference = None
                     self._schedule_persist()
+            if self._pending_sound_delete is not None:
+                pending_serial, pending_target = self._pending_sound_delete
+                self._pending_sound_delete = None
+                if (
+                    not recovering
+                    and pending_serial == result.request.serial
+                    and self._audio_session.is_latest(result.request)
+                    and self._instrument_id != pending_target.id
+                ):
+                    # The replacement sound is playing now, so the removed
+                    # sound's file is no longer in use and can be deleted.
+                    self._delete_user_sound(pending_target)
+                # Otherwise this activation superseded the removal switch
+                # (or is an output retry still using the sound): keep the
+                # file; the user can remove it again if they still want to.
             self._refresh_stats_ui()
             if not recovering:
                 self._audio_failure_count = getattr(self.audio_engine, 'failure_count', lambda: 0)()
         except AudioOutputError as exc:
+            if (
+                self._pending_sound_delete is not None
+                and self._pending_sound_delete[0] == result.request.serial
+            ):
+                # The switch did not finish cleanly; keep the sound file.
+                self._pending_sound_delete = None
             self._handle_output_failure(exc)
         except Exception as exc:
+            if (
+                self._pending_sound_delete is not None
+                and self._pending_sound_delete[0] == result.request.serial
+            ):
+                self._pending_sound_delete = None
             self._report_audio_error(exc)
         finally:
             self._audio_session.acknowledge()
 
     def _on_audio_preparation_failed(self, result) -> None:
         if result.terminal:
+            # No replacement sound will start, so keep the sound file.
+            self._pending_sound_delete = None
             if self._is_shutdown:
                 return
             self._audio_handoff = True
@@ -523,7 +567,15 @@ class PianoAppController(QObject):
             self.window.show_warning('Audio Error', f'Audio cleanup failed. Please restart OpenPiano.\n{result.error}')
             return
         if self._is_shutdown or not self._audio_session.is_latest(result.request):
+            if (
+                self._pending_sound_delete is not None
+                and self._pending_sound_delete[0] == result.request.serial
+            ):
+                self._pending_sound_delete = None
             return
+        # The latest switch failed (or superseded a removal switch), so
+        # the sound that was going to be removed is kept.
+        self._pending_sound_delete = None
         self._audio_request = None
         self._audio_handoff = False
         if (result.request.retry and self._output_recovery_attempts
@@ -725,6 +777,32 @@ class PianoAppController(QObject):
             set_devices=self.window.set_midi_input_devices,
             show_warning=self.window.show_warning,
         )
+
+    def _refresh_audio_output_devices(self) -> None:
+        from openpiano.core.native_audio import list_output_devices
+        try:
+            devices = list_output_devices()
+        except Exception:
+            devices = []
+        self.window.set_audio_output_devices(
+            devices, self._audio_output_device_id, self._audio_output_device_name)
+
+    def _on_audio_output_device_changed(self, device_id: str, device_name: str) -> None:
+        device_id = str(device_id or "").strip()
+        if device_id == self._audio_output_device_id:
+            return
+        self._audio_output_device_id = device_id
+        self._audio_output_device_name = "" if not device_id else str(device_name or "").strip()
+        self._schedule_persist()
+        setter = getattr(self.audio_engine, "set_output_device_preference", None)
+        if callable(setter):
+            setter(device_id)
+        # Restart only the output on the audio thread; if the chosen
+        # device fails, the engine falls back to the Windows default
+        # and keeps the preference for when it reconnects.
+        if self._audio_session.can_retry_output:
+            self._stop_all_notes(preserve_pedal=True)
+            self._retry_audio()
 
     def _on_midi_input_dropdown_opened(self) -> None:
         if self._is_shutdown or self._midi_dropdown_refresh_active:
@@ -1059,6 +1137,145 @@ class PianoAppController(QObject):
             self.window.show_warning(
                 "Some sounds could not be added", "\n".join(problems)
             )
+
+    def _on_remove_sound_requested(self) -> None:
+        """Remove the selected user sound, switching to a fallback first.
+
+        The file itself is deleted in _on_audio_activated(), once the
+        fallback sound is actually playing and the removed sound's file
+        is no longer in use. If the switch fails, the file is kept.
+        """
+        if self._is_shutdown:
+            return
+        if self._pending_sound_delete is not None or self._audio_request is not None or self._audio_handoff:
+            self.window.show_info(
+                "Remove selected sound",
+                "OpenPiano is still switching sounds. Wait a moment, then "
+                "try removing the sound again.",
+            )
+            return
+        if self._recording_save_active:
+            self.window.show_info(
+                "Remove selected sound",
+                "Your recording is still being saved. Wait until saving "
+                "finishes, then try removing the sound again.",
+            )
+            return
+        if self._piano_download_active:
+            self.window.show_info(
+                "Remove selected sound",
+                "The Steinway D-274 piano is still downloading. Wait until "
+                "it finishes (or cancel the download), then try removing "
+                "the sound again.",
+            )
+            return
+        target = self._instrument_by_id.get(self._instrument_id)
+        if target is None or not is_deletable_user_sound(target, localappdata_fonts_dir()):
+            if target is not None and target.source == "localappdata":
+                self.window.show_warning(
+                    "Remove selected sound",
+                    "OpenPiano can't remove this sound because its file is "
+                    "not in OpenPiano's sounds folder:\n"
+                    f"{target.path}",
+                )
+            else:
+                self.window.show_info(
+                    "Remove selected sound",
+                    "The built-in Grand Piano can't be removed. Select one "
+                    "of your added sounds in Controls > Instrument first, "
+                    "then try again.",
+                )
+            return
+        fallback = select_fallback_instrument(
+            [item for item in self._instruments if item.id != target.id]
+        )
+        if fallback is None:
+            self.window.show_info(
+                "Remove selected sound",
+                "This is the only sound available, so it can't be removed "
+                "\u2014 OpenPiano needs a sound to play. Add another sound "
+                "first, then try again.",
+            )
+            return
+        text = (
+            f"Remove \u201c{target.name}\u201d from OpenPiano?\n\n"
+            f"OpenPiano will switch to \u201c{fallback.name}\u201d first, then "
+            f"this file will be permanently deleted:\n"
+            f"{target.path.name}\n{target.path}\n\n"
+            "This cannot be undone. If you want this sound again, you "
+            "will need to add it again."
+        )
+        if self._is_installed_d274(target):
+            text += (
+                "\n\nThis is the downloaded Steinway D-274 piano "
+                "(~400 MB). If you want it again later, you will need to "
+                "download it again (~400 MB)."
+            )
+        if not self.window.ask_yes_no(
+            "Remove selected sound?", text, default_yes=False
+        ):
+            return
+        applied = self._apply_instrument_selection(
+            fallback.id, fallback.default_bank, fallback.default_preset,
+            persist=True,
+        )
+        if not applied or self._audio_request is None:
+            self.window.set_audio_loading("")
+            self._sync_instrument_choices()
+            self.window.show_warning(
+                "Remove selected sound",
+                f"OpenPiano could not switch to \u201c{fallback.name}\u201d, "
+                f"so \u201c{target.name}\u201d was not removed.",
+            )
+            return
+        # Activation is delivered through the event loop, so this runs
+        # before _on_audio_activated() can see the fallback request.
+        self._pending_sound_delete = (self._audio_request.serial, target)
+
+    def _delete_user_sound(self, target: InstrumentInfo) -> None:
+        """Delete a user sound file after its replacement is playing."""
+        if not is_deletable_user_sound(target, localappdata_fonts_dir()):
+            self._refresh_instruments()
+            self.window.show_warning(
+                "Remove selected sound",
+                f"\u201c{target.name}\u201d was not removed because its file "
+                "is not in OpenPiano's sounds folder:\n"
+                f"{target.path}",
+            )
+            return
+        current = self._instrument_by_id.get(self._instrument_id)
+        current_name = current.name if current is not None else "another sound"
+        try:
+            target.path.unlink(missing_ok=True)
+        except OSError as exc:
+            self._refresh_instruments()
+            self.window.show_warning(
+                "Remove selected sound",
+                f"Could not remove \u201c{target.name}\u201d. The file is "
+                f"still there:\n{target.path}\n\n{exc}\n\n"
+                f"OpenPiano is now using \u201c{current_name}\u201d. You can "
+                f"select \u201c{target.name}\u201d again in "
+                "Controls > Instrument.",
+            )
+            return
+        # The optional name/bank/preset sidecar (e.g. Mine.sf2.json) goes
+        # with the sound; failing to remove it must not fail the removal.
+        sidecar = target.path.with_suffix(f"{target.path.suffix}.json")
+        try:
+            sidecar.unlink(missing_ok=True)
+        except OSError:
+            pass
+        if (
+            self._unavailable_preference is not None
+            and self._unavailable_preference[0] == target.id
+        ):
+            self._unavailable_preference = None
+        self._refresh_instruments()
+        self.window.show_info(
+            "Sound removed",
+            f"Removed \u201c{target.name}\u201d ({target.path.name}).\n\n"
+            f"OpenPiano is now using \u201c{current_name}\u201d.",
+        )
 
     @staticmethod
     def _is_installed_d274(item: InstrumentInfo) -> bool:
@@ -1726,6 +1943,15 @@ class PianoAppController(QObject):
         if self._recording_save_active:
             self.window.show_info("Recording", "A recording export is already in progress.")
             return
+        if self._pending_sound_delete is not None:
+            # A WAV export renders with the sound being removed, whose
+            # file is about to be deleted; wait for the switch to finish.
+            self.window.show_info(
+                "Recording",
+                "OpenPiano is switching sounds to remove the selected "
+                "sound. Wait a moment, then save your recording.",
+            )
+            return
         if not self._recorder.has_take():
             self.window.show_info("Recording", "No recording available to save.")
             return
@@ -2125,6 +2351,52 @@ class PianoAppController(QObject):
             return False
         focus = QApplication.focusWidget()
         return focus is None or focus is self.window or focus is self.window.piano_widget
+
+    def _confirm_recording_close(self) -> bool:
+        """Ask before closing would lose a recording; True means close.
+
+        No question is needed when there is no recording, or when the
+        recording has already been saved (including the automatic close
+        after a save finishes). The safe answer (No, stay open) is the
+        default, so pressing Enter never throws a recording away.
+        """
+        if self._recording_save_active:
+            return self.window.ask_yes_no(
+                "Close OpenPiano?",
+                "Your recording is still being saved. If you close "
+                "OpenPiano now, saving will stop and the saved file may "
+                "be incomplete.\n\nClose anyway?",
+                default_yes=False,
+            )
+        if self._recorder.is_recording:
+            if self._recorder.has_take():
+                text = (
+                    "You are still recording, and this recording has not "
+                    "been saved yet. If you close OpenPiano now, the "
+                    "recording will be lost.\n\n"
+                    "Close anyway? Choose No to stay and save it first "
+                    "(Stop Recording, then Save recording)."
+                )
+            else:
+                text = (
+                    "You are still recording, but you have not played any "
+                    "notes yet. Closing OpenPiano will stop the "
+                    "recording.\n\nClose anyway?"
+                )
+            return self.window.ask_yes_no(
+                "Close OpenPiano?", text, default_yes=False
+            )
+        if self._recorder.has_take() and not self._recording_saved:
+            return self.window.ask_yes_no(
+                "Close OpenPiano?",
+                "You have a recording that has not been saved yet. If "
+                "you close OpenPiano now, the recording will be "
+                "lost.\n\n"
+                "Close anyway? Choose No to stay and save it first "
+                "(Save recording).",
+                default_yes=False,
+            )
+        return True
 
     def _confirm_window_close(self) -> bool:
         empty_recording = self._recorder.is_recording and not self._recorder.has_take()
@@ -2970,6 +3242,8 @@ class PianoAppController(QObject):
             sheet_speed=self.window.sheets.speed.value(),
             sheet_text_size=self.window.sheets.text_percent,
             midi_input_device=self._midi_input_device,
+            audio_output_device_id=self._audio_output_device_id,
+            audio_output_device_name=self._audio_output_device_name,
             white_key_color=self._white_key_color,
             white_key_pressed_color=self._white_key_pressed_color,
             black_key_color=self._black_key_color,
@@ -3066,6 +3340,7 @@ class PianoAppController(QObject):
         self._piano_download_active = False
         self._midi_dropdown_refresh_active = False
         self._recording_save_active = False
+        self._pending_sound_delete = None
 
         if self._stats_timer.isActive():
             self._stats_timer.stop()

@@ -72,6 +72,8 @@ class AppSettings:
     piano_style: PianoStyle = DEFAULT_PIANO_STYLE
     animation_speed: AnimationSpeed = "instant"
     midi_input_device: str = ""
+    audio_output_device_id: str = ""
+    audio_output_device_name: str = ""
     white_key_color: str = ""
     white_key_pressed_color: str = ""
     black_key_color: str = ""
@@ -399,6 +401,8 @@ def load_settings(path: Path | None = None) -> AppSettings:
         sheet_speed=_clamp_int(payload.get("sheet_speed"), 20, 2, 100),
         sheet_text_size=_clamp_int(payload.get("sheet_text_size"), 100, 70, 200),
         midi_input_device=midi_input_device,
+        audio_output_device_id=str(payload.get("audio_output_device_id") or "")[:512],
+        audio_output_device_name=str(payload.get("audio_output_device_name") or "")[:256],
         white_key_color=white_key_color,
         white_key_pressed_color=white_key_pressed_color,
         black_key_color=black_key_color,
@@ -443,6 +447,8 @@ def save_settings(settings: AppSettings, path: Path | None = None) -> None:
         "sheet_speed": settings.sheet_speed,
         "sheet_text_size": settings.sheet_text_size,
         "midi_input_device": _clamp_midi_device_name(settings.midi_input_device),
+        "audio_output_device_id": str(settings.audio_output_device_id or "")[:512],
+        "audio_output_device_name": str(settings.audio_output_device_name or "")[:256],
         "white_key_color": _clamp_color(settings.white_key_color),
         "white_key_pressed_color": _clamp_color(settings.white_key_pressed_color),
         "black_key_color": _clamp_color(settings.black_key_color),

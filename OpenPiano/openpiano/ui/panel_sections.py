@@ -3,7 +3,37 @@ from __future__ import annotations
 from typing import Callable
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QSlider, QWidget
+from PySide6.QtGui import QMouseEvent
+from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QSlider, QStyle, QStyleOptionSlider, QWidget
+
+
+class ClickJumpSlider(QSlider):
+    """Slider where clicking anywhere on the track jumps to that value.
+
+    Qt's default only pages toward the click; beginners expect the knob to
+    move to where they clicked (Ahmed, 17 Dec 2026). Dragging still works
+    because the press is forwarded after the jump.
+    """
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.LeftButton and self.orientation() == Qt.Horizontal:
+            option = QStyleOptionSlider()
+            self.initStyleOption(option)
+            groove = self.style().subControlRect(
+                QStyle.CC_Slider, option, QStyle.SC_SliderGroove, self
+            )
+            handle = self.style().subControlRect(
+                QStyle.CC_Slider, option, QStyle.SC_SliderHandle, self
+            )
+            if groove.isValid() and not handle.contains(event.position().toPoint()):
+                span = max(1, groove.width() - handle.width())
+                offset = event.position().x() - groove.x() - handle.width() / 2
+                ratio = min(1.0, max(0.0, offset / span))
+                if self.invertedAppearance():
+                    ratio = 1.0 - ratio
+                value = round(self.minimum() + ratio * (self.maximum() - self.minimum()))
+                self.setValue(value)
+        super().mousePressEvent(event)
 
 
 def add_settings_field(grid: QGridLayout, row: int, column: int, title: str, *controls: QWidget) -> None:
@@ -37,10 +67,11 @@ def add_labeled_slider_row(
 ) -> tuple[QSlider, QLabel]:
     label = QLabel(label_text, parent)
     label.setObjectName("settingLabel")
-    slider = QSlider(Qt.Horizontal, parent)
+    slider = ClickJumpSlider(Qt.Horizontal, parent)
     slider.setObjectName(slider_object_name)
     slider.setRange(int(slider_range[0]), int(slider_range[1]))
     slider.setValue(int(slider_value))
+    slider.setToolTip(f"{label_text}: click anywhere on the bar, or drag the knob")
     slider.valueChanged.connect(on_value_changed)
     value_label = QLabel(value_text, parent)
     value_label.setObjectName("settingValue")
@@ -57,4 +88,3 @@ def add_labeled_slider_row(
         section_layout.addWidget(label, row, column)
         section_layout.addLayout(fields, row, column + 1)
     return slider, value_label
-

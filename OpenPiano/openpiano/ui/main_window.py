@@ -130,6 +130,8 @@ class MainWindow(QMainWindow):
     statsToggled = Signal(bool)
     midiInputDeviceChanged = Signal(str)
     midiInputDropdownOpened = Signal()
+    audioOutputDeviceChanged = Signal(str, str)
+    audioOutputDropdownOpened = Signal()
     recordingToggled = Signal(bool)
     saveRecordingRequested = Signal()
     allNotesOffRequested = Signal()
@@ -143,6 +145,7 @@ class MainWindow(QMainWindow):
     resetDefaultsRequested = Signal()
     pianoDownloadRequested = Signal()
     addSoundRequested = Signal()
+    removeSoundRequested = Signal()
     soundFilesDropped = Signal(list)
     pianoDownloadCanceled = Signal()
     resetKeyColorsRequested = Signal()
@@ -390,6 +393,19 @@ class MainWindow(QMainWindow):
         self.sustain_fade_slider.setToolTip(
             "How quickly ringing notes fade away. Higher = notes die out faster."
         )
+        self.audio_output_combo = ChevronComboBox(self.sound_card)
+        self.audio_output_combo.setObjectName("audioOutputCombo")
+        self.audio_output_combo.setMinimumWidth(260)
+        self.audio_output_combo.addItem("Windows default output", "")
+        self.audio_output_combo.activated.connect(self._on_audio_output_index_changed)
+        self.audio_output_combo.popupAboutToShow.connect(self.audioOutputDropdownOpened.emit)
+        self.audio_output_combo.setToolTip(
+            "Where the piano sound comes out: laptop speakers or a headset. "
+            "Switching works right away, no restart needed. For Bluetooth, "
+            "pick the Stereo entry (not Hands-Free) for better sound."
+        )
+        add_settings_field(sound_layout, 3, 0, "Sound output (speakers / headset)",
+                           self.audio_output_combo)
 
         def choices(parent, labels):
             holder = QFrame(parent)
@@ -544,6 +560,26 @@ class MainWindow(QMainWindow):
         )
         self.add_sound_button.clicked.connect(self.addSoundRequested.emit)
 
+        self.remove_sound_button = QPushButton("Remove selected sound\u2026", self.general_page)
+        self.remove_sound_button.setObjectName("actionButton")
+        # Enabled (with a tooltip naming the sound) by set_instruments()
+        # only while one of the user's own sounds is selected.
+        self.remove_sound_button.setEnabled(False)
+        # Show the tooltip even while disabled, so it can explain why.
+        self.remove_sound_button.setAttribute(Qt.WA_AlwaysShowToolTips, True)
+        self.remove_sound_button.setToolTip(
+            "The built-in Grand Piano can't be removed \u2014 select one of "
+            "your added sounds first."
+        )
+        self.remove_sound_button.clicked.connect(self.removeSoundRequested.emit)
+
+        self.your_sounds_row = QWidget(self.general_page)
+        your_sounds_layout = QHBoxLayout(self.your_sounds_row)
+        your_sounds_layout.setContentsMargins(0, 0, 0, 0)
+        your_sounds_layout.setSpacing(8)
+        your_sounds_layout.addWidget(self.add_sound_button)
+        your_sounds_layout.addWidget(self.remove_sound_button)
+
         self.piano_download_button = QPushButton("Download Steinway D-274 Piano (~400 MB)", self.general_page)
         self.piano_download_button.setObjectName("actionButton")
         self.piano_download_button.clicked.connect(self._on_piano_download_button_clicked)
@@ -564,12 +600,14 @@ class MainWindow(QMainWindow):
         for row, (title, control) in enumerate((
             ("Sheet drafts", self.sheet_autosave),
             ("Version", self.releases_button),
-            ("Your sounds", self.add_sound_button),
+            ("Your sounds", self.your_sounds_row),
             ("Optional piano", self.piano_download_button),
         )):
             label = QLabel(title, self.general_page)
             label.setObjectName("settingLabel")
-            label.setBuddy(control)
+            label.setBuddy(
+                self.add_sound_button if control is self.your_sounds_row else control
+            )
             if control is self.releases_button:
                 label.setObjectName("updatesLabel")
                 self.version_label = QLabel(f"v{APP_VERSION}", self.general_page)
@@ -946,6 +984,8 @@ class MainWindow(QMainWindow):
 
         self.sheets_button = FooterButton("", self.footer_bar)
         self.sheets_button.setObjectName("footerIcon")
+        self.sheets_button.setFlat(True)
+        self.sheets_button.setIconSize(QSize(self._sp(FOOTER_ICON_SIZE), self._sp(FOOTER_ICON_SIZE)))
         self.sheets_button.setCheckable(True)
         self.sheets_button.toggled.connect(self._toggle_sheets)
 
@@ -967,6 +1007,7 @@ class MainWindow(QMainWindow):
             self.settings_toggle_button,
             self.stats_toggle_button,
             self.controls_toggle_button,
+            self.sheets_button,
             self.tutorial_button,
             self.website_button,
         ):
@@ -1473,7 +1514,7 @@ class MainWindow(QMainWindow):
                 color: {accent_foreground};
                 background: {self.theme.accent};
             }}
-            #instrumentCombo, #bankCombo, #familyCombo, #presetCombo, #animCombo, #midiInputCombo, #sheetFileCombo {{
+            #instrumentCombo, #bankCombo, #familyCombo, #presetCombo, #animCombo, #midiInputCombo, #audioOutputCombo, #sheetFileCombo {{
                 background: {self.theme.app_bg};
                 color: {self.theme.text_primary};
                 border: 1px solid {self.theme.border};
@@ -1492,7 +1533,7 @@ class MainWindow(QMainWindow):
             #presetCombo::drop-down,
             #animCombo::drop-down,
             #sheetFileCombo::drop-down,
-            #midiInputCombo::drop-down {{
+            #midiInputCombo::drop-down, #audioOutputCombo::drop-down {{
                 subcontrol-origin: padding;
                 subcontrol-position: top right;
                 width: {self._sp(24)}px;
@@ -1508,7 +1549,7 @@ class MainWindow(QMainWindow):
             #presetCombo::down-arrow,
             #animCombo::down-arrow,
             #sheetFileCombo::down-arrow,
-            #midiInputCombo::down-arrow {{
+            #midiInputCombo::down-arrow, #audioOutputCombo::down-arrow {{
                 image: none;
                 width: 0px;
                 height: 0px;
@@ -1523,7 +1564,7 @@ class MainWindow(QMainWindow):
             #presetCombo QAbstractItemView,
             #animCombo QAbstractItemView,
             #sheetFileCombo QAbstractItemView,
-            #midiInputCombo QAbstractItemView {{
+            #midiInputCombo QAbstractItemView, #audioOutputCombo QAbstractItemView {{
                 background: {self.theme.panel_bg};
                 color: {self.theme.text_primary};
                 border: 1px solid {self.theme.border};
@@ -2168,6 +2209,35 @@ class MainWindow(QMainWindow):
             if address not in self.preset_combo.itemText(index):
                 self.preset_combo.setItemData(index, f"MIDI bank {bank}, preset {preset}", Qt.ToolTipRole)
 
+    def _on_audio_output_index_changed(self, index: int) -> None:
+        if index < 0:
+            return
+        device_id = self.audio_output_combo.itemData(index, role=Qt.UserRole)
+        if isinstance(device_id, str):
+            self.audioOutputDeviceChanged.emit(device_id, self.audio_output_combo.itemText(index))
+
+    def set_audio_output_devices(self, devices: list[dict], selected_id: str,
+                                 selected_name: str = "") -> None:
+        combo = self.audio_output_combo
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItem("Windows default output", "")
+        seen = {""}
+        for device in devices:
+            device_id = str(device.get("id") or "")
+            if not device_id or device_id in seen:
+                continue
+            seen.add(device_id)
+            label = str(device.get("name") or "Audio output")
+            if device.get("is_default"):
+                label += " (Windows default)"
+            combo.addItem(label, device_id)
+        if selected_id and selected_id not in seen:
+            combo.addItem(f"{selected_name or 'Chosen output'} (not connected)", selected_id)
+        index = combo.findData(selected_id or "")
+        combo.setCurrentIndex(index if index >= 0 else 0)
+        combo.blockSignals(False)
+
     def _on_midi_input_index_changed(self, index: int) -> None:
         if index < 0:
             return
@@ -2508,6 +2578,22 @@ class MainWindow(QMainWindow):
             selected=str(selected_id or ""),
             default_index=0,
         )
+        selected = next(
+            (item for item in instruments if item.id == str(selected_id or "")),
+            None,
+        )
+        removable = selected is not None and selected.source == "localappdata"
+        self.remove_sound_button.setEnabled(removable)
+        if removable:
+            self.remove_sound_button.setToolTip(
+                f"Remove \u201c{selected.name}\u201d from OpenPiano. "
+                "You will be asked to confirm first."
+            )
+        else:
+            self.remove_sound_button.setToolTip(
+                "The built-in Grand Piano can't be removed \u2014 select one of "
+                "your added sounds first."
+            )
 
     def set_bank_preset_options(
         self,
