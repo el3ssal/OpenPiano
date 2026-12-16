@@ -9,6 +9,20 @@ based on upstream 2.0.2), so installer/version comparisons stay sane.
 ## [Unreleased]
 
 ### Added
+- Selective adoption of upstream 2.1.0 (audited, not a blind sync;
+  version bumped to 2.2.0): audio output auto-reconnect when the
+  Windows output device changes or the display powers off (endpoint
+  watch in `native/wasapi_output.cpp` + updated
+  `openpiano_audio.dll`, SHA-256
+  `e6d6c03e3044fcf7f1eb11bb99731462fb1cff2ee039e19f73c3cb877dec5398`,
+  exports verified against the source), Sheets panel/editor with
+  Auto Scroll (text/PDF/image, `PySide6.QtPdf`), and categorized
+  Settings pages (Sound / Keyboard / Appearance / General).
+  Deliberately NOT adopted: upstream self-updater, donate button,
+  and upstream branding/URLs — this fork still never updates itself
+  and Settings → General → *Version* links to this fork's Releases.
+  Beginner labels/tooltips, Tutorial, resizable/maximizable window,
+  and keyboard-language key labels are kept.
 - Arabic RTL version of the project website (`docs/index-ar.html`)
   mirroring the English page, with language-switch links both ways.
 - Ruff lint gate in CI (`ruff.toml`, conservative error-only rules)
