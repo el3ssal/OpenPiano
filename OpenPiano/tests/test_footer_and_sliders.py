@@ -83,6 +83,10 @@ class FooterAndSliderTests(unittest.TestCase):
         window = MainWindow(theme=get_theme("dark"))
         window.resize(1100, 700)
         window.show()
+        # General tab (index 3) must be the visible page, otherwise the
+        # label is hidden by its ancestors and has no real geometry.
+        window.settings_panel.show()
+        window._select_settings_page(3)
         window.set_piano_download_state(available=True, installed=True)
         self.app.processEvents()
         try:
