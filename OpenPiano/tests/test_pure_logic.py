@@ -17,7 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from openpiano.core import settings_store
 from openpiano.core.audio_levels import normalize_volume
 from openpiano.core.instrument_registry import InstrumentInfo, is_deletable_user_sound
-from openpiano.core.config import DATA_DIR_NAME, STAT_TITLES, normalize_ui_scale
+from openpiano.core.config import DATA_DIR_NAME, DEFAULT_TRANSPOSE, LEGACY_DATA_DIR_NAME, STAT_TITLES, normalize_ui_scale
+from openpiano.core.data_migration import migrate_legacy_data_dir
 from openpiano.core.music_logic import clamp_transposed_note, sustain_hold_ms
 from openpiano.core.native_audio import parse_output_devices
 from openpiano.core.normalize import clamp_float, clamp_int, quantize_step
@@ -160,6 +161,45 @@ class AudioOutputDeviceTests(unittest.TestCase):
             loaded = settings_store.load_settings(path)
             self.assertEqual(loaded.audio_output_device_id, "{0.0.0.2}")
             self.assertEqual(loaded.audio_output_device_name, "Headset Stereo")
+
+
+class FreshInstallDefaultTests(unittest.TestCase):
+    def test_pitch_shift_starts_at_zero(self):
+        self.assertEqual(DEFAULT_TRANSPOSE, 0)
+        self.assertEqual(settings_store.AppSettings().transpose, 0)
+        with tempfile.TemporaryDirectory() as tmp:
+            loaded = settings_store.load_settings(Path(tmp) / "missing.json")
+            self.assertEqual(loaded.transpose, 0)
+
+    def test_data_dir_name_is_openpiano(self):
+        self.assertEqual(DATA_DIR_NAME, "OpenPiano")
+
+
+class DataMigrationTests(unittest.TestCase):
+    def test_copies_missing_never_overwrites_keeps_old(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            old = base / LEGACY_DATA_DIR_NAME
+            (old / "soundfonts").mkdir(parents=True)
+            (old / settings_store.SETTINGS_FILE_NAME).write_text('{"transpose": 3}')
+            (old / "soundfonts" / "mine.sf2").write_bytes(b"sf2")
+            (old / "soundfonts" / "mine.sf2.json").write_text("{}")
+            new = base / DATA_DIR_NAME
+            (new / "soundfonts").mkdir(parents=True)
+            (new / "soundfonts" / "mine.sf2").write_bytes(b"newer")
+
+            copied = migrate_legacy_data_dir(base)
+            self.assertEqual(copied, 2)  # settings + sidecar, not the sf2
+            self.assertEqual((new / settings_store.SETTINGS_FILE_NAME).read_text(),
+                             '{"transpose": 3}')
+            self.assertEqual((new / "soundfonts" / "mine.sf2").read_bytes(), b"newer")
+            self.assertTrue((old / "soundfonts" / "mine.sf2").exists())
+            # Idempotent: second run copies nothing.
+            self.assertEqual(migrate_legacy_data_dir(base), 0)
+
+    def test_no_legacy_folder_is_noop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(migrate_legacy_data_dir(Path(tmp)), 0)
 
 
 if __name__ == "__main__":

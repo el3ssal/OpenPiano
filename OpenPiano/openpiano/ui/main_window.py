@@ -44,7 +44,10 @@ from openpiano.core.config import (
     APP_VERSION,
     DEFAULT_MASTER_VOLUME,
     DEFAULT_PIANO_STYLE,
+    DEFAULT_TRANSPOSE,
     MASTER_VOLUME_MAX,
+    TRANSPOSE_MAX,
+    TRANSPOSE_MIN,
     UI_SCALE_MAX,
     UI_SCALE_MIN,
     UI_SCALE_STEP,
@@ -341,9 +344,9 @@ class MainWindow(QMainWindow):
             row=0, column=2,
             label_text="Pitch shift",
             slider_object_name="transposeSlider",
-            slider_range=(-21, 21),
-            slider_value=0,
-            value_text="+0",
+            slider_range=(TRANSPOSE_MIN, TRANSPOSE_MAX),
+            slider_value=DEFAULT_TRANSPOSE,
+            value_text=f"{DEFAULT_TRANSPOSE:+d}",
             on_value_changed=self._on_transpose_value_changed,
         )
         self.velocity_slider, self.velocity_value = add_labeled_slider_row(
@@ -583,8 +586,9 @@ class MainWindow(QMainWindow):
         self.piano_download_button = QPushButton("Download Steinway D-274 Piano (~400 MB)", self.general_page)
         self.piano_download_button.setObjectName("actionButton")
         self.piano_download_button.clicked.connect(self._on_piano_download_button_clicked)
-        self.piano_installed_label = QLabel("Steinway D-274 installed", self.general_page)
+        self.piano_installed_label = QLabel("Steinway D-274 installed \u2713 — choose it in Controls \u2192 Instrument.", self.general_page)
         self.piano_installed_label.setObjectName("settingLabel")
+        self.piano_installed_label.setWordWrap(True)
         self.piano_installed_label.setToolTip("Choose Steinway D-274 in the Instrument list.")
         self.piano_download_status_label = QLabel("", self.general_page)
         self.piano_download_status_label.setObjectName("settingLabel")
@@ -621,9 +625,12 @@ class MainWindow(QMainWindow):
                 general_layout.addWidget(label, row, 0)
             span = 2
             general_layout.addWidget(control, row, 1, 1, span, Qt.AlignLeft | Qt.AlignVCenter)
-        general_layout.addWidget(self.piano_installed_label, 3, 1, 1, 2, Qt.AlignLeft | Qt.AlignVCenter)
-        general_layout.addWidget(self.piano_download_status_label, 4, 1, 1, 2, Qt.AlignLeft | Qt.AlignVCenter)
-        general_layout.addWidget(self.reset_defaults_button, 5, 0, 1, 3, Qt.AlignLeft | Qt.AlignVCenter)
+        # Rows below the Optional piano button: installed note, then
+        # download status, then Reset. (The installed label used to sit
+        # in row 3, the button's own cell, so the texts overlapped.)
+        general_layout.addWidget(self.piano_installed_label, 4, 1, 1, 2, Qt.AlignLeft | Qt.AlignVCenter)
+        general_layout.addWidget(self.piano_download_status_label, 5, 1, 1, 2, Qt.AlignLeft | Qt.AlignVCenter)
+        general_layout.addWidget(self.reset_defaults_button, 6, 0, 1, 3, Qt.AlignLeft | Qt.AlignVCenter)
         self._install_slider_styles()
         self._install_checkbox_styles()
 
@@ -2028,6 +2035,14 @@ class MainWindow(QMainWindow):
         return True
 
     def _fit_to_available_screen(self) -> None:
+        """Keep the window on screen without changing the user's scale.
+
+        This used to shrink the interface scale step by step until the
+        window fit, which fought the Interface size slider: raising the
+        size immediately auto-shrank it back (Ahmed's test, 17 Dec
+        2026). Now the window itself is clamped/moved into the
+        available area and the chosen scale is left alone.
+        """
         if self._fitting_to_screen or self.isFullScreen() or self.isMaximized():
             return
         available = self._available_geometry_for_window()
@@ -2037,25 +2052,18 @@ class MainWindow(QMainWindow):
         width_margin = max(24, frame.width() - self.width() + 8)
         max_width = max(1, available.width() - width_margin)
         max_height = self._available_client_height(available)
-        initial_scale = self._ui_scale
         self._fitting_to_screen = True
         try:
-            for _ in range(self._ui_scale_steps + 1):
-                current_size = self.sizeHint() if self._effects_layout_active else self.size()
-                if current_size.width() <= max_width and current_size.height() <= max_height:
-                    break
-                if self._ui_scale <= UI_SCALE_MIN + 0.001:
-                    break
-                ratio = min(max_width / max(1, current_size.width()),
-                            max_height / max(1, current_size.height()))
-                steps = int((self._ui_scale * ratio - UI_SCALE_MIN) / UI_SCALE_STEP)
-                fitted_scale = round(max(UI_SCALE_MIN, min(
-                    UI_SCALE_MIN + max(0, steps) * UI_SCALE_STEP,
-                    self._ui_scale - UI_SCALE_STEP)), 2)
-                self.set_ui_scale(fitted_scale)
-                self.refresh_fixed_size()
-            if not self._tutorial_mode and abs(self._ui_scale - initial_scale) >= 0.001:
-                self.uiScaleChanged.emit(self._ui_scale)
+            width = min(self.width(), max_width)
+            height = min(self.height(), max_height)
+            if (width, height) != (self.width(), self.height()):
+                self.resize(width, height)
+            x = min(max(self.x(), available.left()),
+                    max(available.left(), available.right() - width + 1))
+            y = min(max(self.y(), available.top()),
+                    max(available.top(), available.bottom() - height + 1))
+            if (x, y) != (self.x(), self.y()):
+                self.move(x, y)
         finally:
             self._fitting_to_screen = False
 

@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 from openpiano.core.config import (
-    APP_NAME,
     DATA_DIR_NAME,
+    DEFAULT_TRANSPOSE,
     DEFAULT_PIANO_STYLE,
     DEFAULT_MASTER_VOLUME,
     DEFAULT_NOTE_VELOCITY,
@@ -41,6 +41,7 @@ from openpiano.core.keymap import (
 from openpiano.core.keybind_remap import migrate_legacy_keybinds
 from openpiano.core.normalize import clamp_int
 from openpiano.core.audio_levels import normalize_volume
+from openpiano.core.data_migration import migrate_legacy_data_dir
 
 SETTINGS_FILE_NAME = "OpenPiano_config.json"
 ThemeMode = Literal["dark", "light"]
@@ -59,7 +60,7 @@ class AppSettings:
     velocity: int = DEFAULT_NOTE_VELOCITY
     show_stats: bool = True
     controls_open: bool = False
-    transpose: int = 0
+    transpose: int = DEFAULT_TRANSPOSE
     sustain_percent: int = 100
     sustain_fade: int = 0
     hold_space_for_sustain: bool = False
@@ -315,23 +316,13 @@ def _preserve_previous_settings(file_path: Path) -> None:
         raise
 
 
-def _legacy_settings_path() -> Path | None:
-    """Pre-separation settings location, shared with upstream installs."""
-    local_app_data = os.environ.get("LOCALAPPDATA")
-    if not local_app_data:
-        return None
-    return Path(local_app_data) / APP_NAME / SETTINGS_FILE_NAME
-
 
 def load_settings(path: Path | None = None) -> AppSettings:
+    if path is None:
+        # Copy settings/soundfonts from the old OpenPianoEl3ssal folder
+        # into %LOCALAPPDATA%\OpenPiano if needed (never overwrites).
+        migrate_legacy_data_dir()
     file_path = _settings_path(path)
-    if path is None and not file_path.exists():
-        # One-time migration: first run after the identity separation
-        # reads the old shared-folder settings; the next save writes to
-        # the fork's own folder. The old file is left untouched.
-        legacy = _legacy_settings_path()
-        if legacy is not None and legacy != file_path and legacy.exists():
-            file_path = legacy
     if not file_path.exists():
         return AppSettings()
     try:

@@ -76,5 +76,45 @@ class FooterAndSliderTests(unittest.TestCase):
             slider.close()
 
 
+    def test_steinway_installed_label_does_not_overlap_button(self) -> None:
+        from openpiano.core.theme import get_theme
+        from openpiano.ui.main_window import MainWindow
+
+        window = MainWindow(theme=get_theme("dark"))
+        window.resize(1100, 700)
+        window.show()
+        window.set_piano_download_state(available=True, installed=True)
+        self.app.processEvents()
+        try:
+            button = window.piano_download_button
+            label = window.piano_installed_label
+            self.assertTrue(label.isVisible())
+            # Same parent (general page): geometries must not intersect.
+            self.assertFalse(
+                button.geometry().intersects(label.geometry()),
+                f"button {button.geometry()} overlaps label {label.geometry()}",
+            )
+        finally:
+            window.close()
+
+    def test_interface_size_not_auto_shrunk_to_fit(self) -> None:
+        from openpiano.core.theme import get_theme
+        from openpiano.ui.main_window import MainWindow
+
+        window = MainWindow(theme=get_theme("dark"))
+        window.resize(1100, 700)
+        window.show()
+        self.app.processEvents()
+        try:
+            window.set_ui_scale(1.5)
+            self.app.processEvents()
+            window.refresh_fixed_size()
+            self.app.processEvents()
+            self.assertAlmostEqual(window._ui_scale, 1.5, places=2)
+            self.assertEqual(window.ui_scale_value.text(), "150%")
+        finally:
+            window.close()
+
+
 if __name__ == "__main__":
     unittest.main()

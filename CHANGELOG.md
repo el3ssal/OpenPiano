@@ -8,6 +8,16 @@ based on upstream 2.0.2), so installer/version comparisons stay sane.
 
 ## [Unreleased]
 
+### Fixed
+- Settings → General: the "Steinway D-274 installed" note no longer
+  overlaps the Optional piano button.
+- Interface size slider works: the window no longer auto-shrinks the
+  chosen interface scale back down to fit the screen.
+- Pitch shift starts at 0 on a fresh install.
+- App data now lives in `%LOCALAPPDATA%\OpenPiano` (was
+  `OpenPianoEl3ssal`); existing settings and added sounds are copied
+  over automatically on first run, nothing is overwritten or deleted.
+
 ### Added
 - "Sound output (speakers / headset)" selector (Settings → Sound):
   choose laptop speakers or a Bluetooth/wired headset and switch live
@@ -26,7 +36,7 @@ based on upstream 2.0.2), so installer/version comparisons stay sane.
   downloaded again), OpenPiano switches to another sound first and
   only then permanently deletes the sound's file (and its
   `.sf2.json`/`.sf3.json` sidecar) from
-  `%LOCALAPPDATA%\OpenPianoEl3ssal\soundfonts`. If the switch fails,
+  `%LOCALAPPDATA%\OpenPiano\soundfonts`. If the switch fails,
   the file is kept. Removal is refused while sounds are switching, a
   recording is being saved, or the Steinway download is running.
 - Selective adoption of upstream 2.1.0 (audited, not a blind sync;

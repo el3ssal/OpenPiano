@@ -12,11 +12,13 @@ APP_VERSION = "2.2.0"  # fork release; based on upstream 2.1.0
 # There is no in-app auto-updater; new versions ship as GitHub
 # Releases on the fork.
 INNO_SETUP_APP_ID = "OpenPianoEl3ssalFork"
-# Own app-data folder + single-instance mutex, separate from an upstream
-# OpenPiano install so the two never share settings/soundfonts or block
-# each other. Settings migrate once from the old shared folder (see
-# settings_store.load_settings); soundfonts are not auto-copied.
-DATA_DIR_NAME = "OpenPianoEl3ssal"
+# App-data folder: %LOCALAPPDATA%\OpenPiano (Ahmed, 17 Dec 2026).
+# Earlier fork builds used OpenPianoEl3ssal; data_migration copies any
+# existing settings/soundfonts from there on first run, never
+# overwriting and never deleting the old folder. The single-instance
+# mutex stays fork-specific so the two builds never block each other.
+DATA_DIR_NAME = "OpenPiano"
+LEGACY_DATA_DIR_NAME = "OpenPianoEl3ssal"
 SINGLE_INSTANCE_MUTEX = "OpenPianoEl3ssalMutex"
 OFFICIAL_WEBSITE_URL = "https://github.com/el3ssal/OpenPiano"
 
@@ -29,6 +31,7 @@ MASTER_VOLUME_MAX = 2.0
 DEFAULT_NOTE_VELOCITY = 100
 DEFAULT_AUDIO_POLYPHONY = 256
 
+DEFAULT_TRANSPOSE = 0  # pitch shift starts at 0 on a fresh install
 TRANSPOSE_MIN = -21
 TRANSPOSE_MAX = 21
 SUSTAIN_PERCENT_MIN = 0

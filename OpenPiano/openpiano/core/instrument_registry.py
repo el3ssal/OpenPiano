@@ -15,6 +15,7 @@ from openpiano.core.config import (
     INSTRUMENT_PRESET_MAX,
     INSTRUMENT_PRESET_MIN,
 )
+from openpiano.core.data_migration import migrate_legacy_data_dir
 from openpiano.core.normalize import clamp_int
 from openpiano.core.runtime_paths import app_local_data_dir, project_root, resource_root
 
@@ -51,6 +52,7 @@ def localappdata_fonts_dir() -> Path:
 
 
 def ensure_user_fonts_dir() -> Path:
+    migrate_legacy_data_dir()
     target = localappdata_fonts_dir()
     try:
         target.mkdir(parents=True, exist_ok=True)

@@ -59,7 +59,7 @@ no account, free and open source.**
 - Record a performance and save it as editable MIDI (`.mid`) or
   rendered WAV audio (`.wav`).
 - Local playing and recording, no account. Settings and your added
-  sounds live in `%LOCALAPPDATA%\OpenPianoEl3ssal` (also for the portable
+  sounds live in `%LOCALAPPDATA%\OpenPiano` (also for the portable
   version).
 
 ## Download
@@ -113,7 +113,7 @@ produced).
 - **Your own sounds**: add any compatible `.sf2`/`.sf3` SoundFont
   with Settings → *Add a sound…* or by dragging the file onto the
   window. Added sounds are copied to
-  `%LOCALAPPDATA%\OpenPianoEl3ssal\soundfonts`. To remove one, select
+  `%LOCALAPPDATA%\OpenPiano\soundfonts`. To remove one, select
   it in Controls → *Instrument*, then use Settings → General →
   *Remove selected sound…* and confirm: OpenPiano switches to another
   sound first, then permanently deletes that sound's file from the
