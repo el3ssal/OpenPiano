@@ -103,6 +103,14 @@ jobs:
           if (-not (Test-Path "OpenPiano/soundfonts/GrandPiano.sf2")) { throw "GrandPiano.sf2 missing after copy" }
           Get-ChildItem OpenPiano/soundfonts | Format-Table Name, Length
 
+      - name: Build openpiano_audio.dll from source
+        shell: pwsh
+        run: |
+          python OpenPiano/native/build_audio.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -c "import ctypes; dll = ctypes.CDLL('OpenPiano/third_party/fluidsynth/bin/openpiano_audio.dll'); assert hasattr(dll, 'op_wasapi_list_endpoints'), 'op_wasapi_list_endpoints export missing from openpiano_audio.dll'; print('op_wasapi_list_endpoints export ok')"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Build app bundle (PyInstaller, onedir)
         shell: pwsh
         run: |
