@@ -111,6 +111,9 @@ def _self_check() -> int:
     check("mido", lambda: importlib.import_module("mido"))
     check("mido.backends.rtmidi", lambda: importlib.import_module("mido.backends.rtmidi"))
     check("rtmidi", lambda: importlib.import_module("rtmidi"))
+    # Sheets PDF viewer (upstream 2.1.0): PySide6.QtPdf must be bundled.
+    check("PySide6.QtPdf", lambda: importlib.import_module("PySide6.QtPdf"))
+    check("PySide6.QtPdfWidgets", lambda: importlib.import_module("PySide6.QtPdfWidgets"))
 
     report = "\n".join(lines)
     log_path = os.environ.get("OPENPIANO_SELF_CHECK_LOG", "").strip()
@@ -138,11 +141,20 @@ def main() -> int:
         app.setWindowIcon(QIcon(str(icon_path)))
     instance_guard = SingleInstanceGuard(SINGLE_INSTANCE_MUTEX)
     if not instance_guard.acquire():
-        QMessageBox.information(
-            None,
-            APP_NAME,
-            "OpenPiano is already running.",
-        )
+        from openpiano.core.settings_store import load_settings
+        from openpiano.core.theme import get_theme
+        from openpiano.ui.modal_utils import apply_dialog_button_cursors, message_box_stylesheet
+
+        settings = load_settings()
+        dialog = QMessageBox()
+        dialog.setOption(QMessageBox.DontUseNativeDialog, True)
+        dialog.setWindowTitle(APP_NAME)
+        dialog.setIcon(QMessageBox.Information)
+        dialog.setText("OpenPiano is already running.")
+        dialog.setStandardButtons(QMessageBox.Ok)
+        dialog.setStyleSheet(message_box_stylesheet(get_theme(settings.theme_mode), settings.ui_scale))
+        apply_dialog_button_cursors(dialog)
+        dialog.exec()
         return 0
 
     controller = None

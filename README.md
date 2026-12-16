@@ -17,7 +17,7 @@ no account, free and open source.**
 > first and shared in case it helps anyone else, under the same
 > license: **GPL-3.0** (see [LICENSE](LICENSE)).
 >
-> Version **2.1.1**, based on the original 2.0.2.
+> Version **2.2.0**, based on the original 2.1.0.
 
 ## What is different in this version
 
@@ -33,13 +33,17 @@ no account, free and open source.**
 - **Piano sound included**: the app ships with the **YDP Grand Piano**
   SoundFont (see [Sounds](#sounds)), so it plays from the first run,
   fully offline.
-- **Add your own sounds easily**: Settings → *Add a sound…* picks a
+- **Sheets**: open a text, PDF, or image sheet above the piano and
+  play along, with Auto Scroll for text sheets (adopted from upstream
+  2.1.0, like the settings categories and the audio output
+  auto-reconnect when the Windows output device changes).
+- **Add your own sounds easily**: Settings → General → *Add a sound…* picks a
   SoundFont file (`.sf2`/`.sf3`), copies it into the app's sounds
   folder and selects it. Dragging the file onto the window works too.
 - **Windows installer + portable zip**, built automatically by
   GitHub Actions. The app never updates itself; new versions are
   published on the [Releases page](https://github.com/el3ssal/OpenPiano/releases),
-  and Settings → *Version* links straight there.
+  and Settings → General → *Version* links straight there.
 
 ## Features
 
@@ -55,7 +59,7 @@ no account, free and open source.**
 - Record a performance and save it as editable MIDI (`.mid`) or
   rendered WAV audio (`.wav`).
 - Local playing and recording, no account. Settings and your added
-  sounds live in `%LOCALAPPDATA%\OpenPiano` (also for the portable
+  sounds live in `%LOCALAPPDATA%\OpenPianoEl3ssal` (also for the portable
   version).
 
 ## Download

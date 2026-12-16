@@ -4,7 +4,7 @@
 ; and intentionally differs from upstream so installs never clash.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "2.1.1"
+  #define MyAppVersion "2.2.0"
 #endif
 
 #define MyAppName "OpenPiano"
