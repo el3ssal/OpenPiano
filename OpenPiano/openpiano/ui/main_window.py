@@ -291,8 +291,8 @@ class MainWindow(QMainWindow):
         category_holder.setObjectName("settingsCategoryGroup")
         category_holder.setCursor(Qt.PointingHandCursor)
         category_layout = QVBoxLayout(category_holder)
-        category_layout.setContentsMargins(2, 2, 2, 2)
-        category_layout.setSpacing(0)
+        category_layout.setContentsMargins(6, 6, 6, 6)
+        category_layout.setSpacing(4)
         self.settings_navigation.addWidget(category_holder)
         divider = QFrame(self.settings_panel)
         divider.setObjectName("settingsDivider")
@@ -317,6 +317,11 @@ class MainWindow(QMainWindow):
             page_layout = QGridLayout(page)
             page_layout.setColumnStretch(1, 1)
             page_layout.setAlignment(Qt.AlignTop)
+            # Unified breathing room in every Settings tab (polish
+            # approved by Ahmed, 17 Dec 2026): nothing stuck together.
+            page_layout.setContentsMargins(16, 14, 16, 14)
+            page_layout.setHorizontalSpacing(14)
+            page_layout.setVerticalSpacing(12)
             return page, page_layout
 
         self.sound_card, sound_layout = add_page("Sound")
@@ -1376,7 +1381,7 @@ class MainWindow(QMainWindow):
         effects_backdrop = "#D9B4BA" if light_theme else self.theme.app_bg
         label_font = self._sp(11)
         stats_value_font = self._sp(12)
-        card_title_font = self._sp(12)
+        card_title_font = self._sp(11)
         button_font = self._sp(10)
         footer_font = max(8, int(round(10.2 * self._ui_scale)))
         combo_height = self._sp(24)
@@ -1432,7 +1437,7 @@ class MainWindow(QMainWindow):
                 text-align: left;
                 padding: {self._sp(6)}px {self._sp(10)}px;
                 border: 1px solid transparent;
-                border-radius: {self._sp(5)}px;
+                border-radius: 8px;
                 color: {self.theme.text_secondary};
                 background: transparent;
                 font: 600 {button_font}pt "Segoe UI";
@@ -1468,8 +1473,8 @@ class MainWindow(QMainWindow):
                 border-radius: 8px;
             }}
             #settingsCardTitle {{
-                color: {self.theme.text_primary};
-                font: 700 {card_title_font}pt "Segoe UI";
+                color: {self.theme.text_secondary};
+                font: 600 {card_title_font}pt "Segoe UI";
             }}
             #settingLabel {{
                 color: {self.theme.text_secondary};
@@ -1509,7 +1514,7 @@ class MainWindow(QMainWindow):
                 background: transparent;
                 color: {self.theme.text_secondary};
                 border: none;
-                border-radius: 6px;
+                border-radius: 8px;
                 padding: {self._sp(4)}px {self._sp(11)}px;
                 font: 600 {self._sp(11)}pt "Segoe UI";
             }}
@@ -1525,14 +1530,19 @@ class MainWindow(QMainWindow):
                 background: {self.theme.app_bg};
                 color: {self.theme.text_primary};
                 border: 1px solid {self.theme.border};
-                border-radius: 6px;
-                padding: {self._sp(2)}px {self._sp(7)}px;
+                border-radius: 8px;
+                padding: {self._sp(3)}px {self._sp(8)}px;
                 padding-right: {self._sp(26)}px;
                 font: 600 {label_font}pt "Segoe UI";
                 min-height: {combo_height}px;
             }}
             #controlsBody QComboBox {{
                 padding-right: {self._sp(6)}px;
+            }}
+            #instrumentCombo:hover, #bankCombo:hover, #familyCombo:hover,
+            #presetCombo:hover, #animCombo:hover, #midiInputCombo:hover,
+            #audioOutputCombo:hover, #sheetFileCombo:hover {{
+                border-color: {self.theme.accent};
             }}
             #instrumentCombo::drop-down,
             #bankCombo::drop-down,
@@ -1546,8 +1556,8 @@ class MainWindow(QMainWindow):
                 width: {self._sp(24)}px;
                 border: none;
                 border-left: 1px solid {self.theme.border};
-                border-top-right-radius: 6px;
-                border-bottom-right-radius: 6px;
+                border-top-right-radius: 8px;
+                border-bottom-right-radius: 8px;
                 background: {self.theme.panel_bg};
             }}
             #instrumentCombo::down-arrow,
@@ -1592,8 +1602,8 @@ class MainWindow(QMainWindow):
                 background: {self.theme.panel_bg};
                 color: {self.theme.text_primary};
                 border: 1px solid {self.theme.border};
-                border-radius: 6px;
-                padding: {self._sp(4)}px {self._sp(8)}px;
+                border-radius: 8px;
+                padding: {self._sp(5)}px {self._sp(10)}px;
                 font: 600 {button_font}pt "Segoe UI";
             }}
             #recordingTimer {{
@@ -1606,6 +1616,12 @@ class MainWindow(QMainWindow):
             }}
             #colorButton:hover, #actionButton:hover {{
                 background: {self.theme.accent};
+                border-color: {self.theme.accent};
+                color: {accent_foreground};
+            }}
+            #colorButton:pressed, #actionButton:pressed {{
+                background: {self.theme.accent_hover};
+                border-color: {self.theme.accent_hover};
                 color: {accent_foreground};
             }}
             #actionButton:disabled {{

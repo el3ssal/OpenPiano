@@ -8,6 +8,12 @@ based on upstream 2.0.2), so installer/version comparisons stay sane.
 
 ## [Unreleased]
 
+### Changed
+- Design polish (same colors, same piano): unified Settings spacing,
+  rounded buttons/dropdowns with clearer hover, quieter section
+  headings, uniform footer icons with a clear active highlight, and a
+  cleaner Sheets toolbar with a clearer divider from the piano.
+
 ### Fixed
 - Settings → General: the "Steinway D-274 installed" note no longer
   overlaps the Optional piano button.
