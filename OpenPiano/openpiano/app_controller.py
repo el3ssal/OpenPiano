@@ -1444,6 +1444,9 @@ class PianoAppController(QObject):
             return False
         if instrument.id == "builtin:default.sf3":
             bank, preset = default_program_selection(bank, preset)
+        # Silence the old sound immediately: while the new one loads,
+        # keys must not play the previous instrument (Ahmed, 17 Dec 2026).
+        self._stop_all_notes(preserve_pedal=True)
         self._audio_request = self._audio_session.request(instrument.id, str(instrument.path), bank, preset,
             self._volume, persist=persist, startup=startup)
         self.window.set_audio_loading(instrument.name)
@@ -2750,6 +2753,8 @@ class PianoAppController(QObject):
         return clamp_transposed_note(base_note, self._transpose, self._mode_min, self._mode_max)
 
     def _audio_note_on_safe(self, midi_note: int, velocity: int) -> None:
+        if getattr(self, '_audio_request', None) is not None:
+            return  # new sound still loading: stay silent, never play the old one
         try:
             self.audio_engine.note_on(midi_note, velocity=velocity)
         except Exception as exc:

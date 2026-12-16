@@ -120,5 +120,40 @@ class FooterAndSliderTests(unittest.TestCase):
             window.close()
 
 
+    def test_native_window_controls_present(self) -> None:
+        from openpiano.core.theme import get_theme
+        from openpiano.ui.main_window import MainWindow
+
+        window = MainWindow(theme=get_theme("dark"))
+        window.show()
+        self.app.processEvents()
+        try:
+            flags = window.windowFlags()
+            self.assertFalse(flags & Qt.FramelessWindowHint)
+            for hint in (Qt.WindowTitleHint, Qt.WindowSystemMenuHint,
+                         Qt.WindowMinimizeButtonHint,
+                         Qt.WindowMaximizeButtonHint, Qt.WindowCloseButtonHint):
+                self.assertTrue(flags & hint, f"missing {hint}")
+        finally:
+            window.close()
+
+    def test_audio_loading_state_is_clear(self) -> None:
+        from openpiano.core.theme import get_theme
+        from openpiano.ui.main_window import MainWindow
+
+        window = MainWindow(theme=get_theme("dark"))
+        window.show()
+        self.app.processEvents()
+        try:
+            window.set_audio_loading("My Sound")
+            self.assertIn("Loading", window.instrument_label.text())
+            self.assertFalse(window.instrument_combo.isEnabled())
+            window.set_audio_loading("")
+            self.assertEqual(window.instrument_label.text(), "Instrument")
+            self.assertTrue(window.instrument_combo.isEnabled())
+        finally:
+            window.close()
+
+
 if __name__ == "__main__":
     unittest.main()

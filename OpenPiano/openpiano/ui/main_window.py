@@ -1785,6 +1785,7 @@ class MainWindow(QMainWindow):
         elif self.isFullScreen():
             self.setWindowState(self.windowState() & ~Qt.WindowFullScreen)
         self._apply_windows_borderless_frame(False)
+        self._ensure_native_window_controls()
         previous = self._effects_previous_geometry
         self._effects_previous_geometry = None
         return previous
@@ -2172,8 +2173,40 @@ class MainWindow(QMainWindow):
         self._sync_keybind_overlay()
         self._position_effects_overlays()
 
+    def _ensure_native_window_controls(self) -> None:
+        """Guarantee close/minimize/maximize outside Effects mode.
+
+        Effects style is frameless fullscreen by design; leaving it (or
+        a saved position/scale change) must never strand the user
+        without the native title bar (Ahmed, 17 Dec 2026).
+        """
+        if self._effects_layout_active:
+            return
+        flags = self.windowFlags()
+        flags &= ~Qt.FramelessWindowHint
+        flags |= (Qt.WindowTitleHint | Qt.WindowSystemMenuHint
+                  | Qt.WindowMinimizeButtonHint | Qt.WindowMaximizeButtonHint
+                  | Qt.WindowCloseButtonHint)
+        if flags != self.windowFlags():
+            was_visible = self.isVisible()
+            self.setWindowFlags(flags)
+            if was_visible and not self.isMaximized() and not self.isFullScreen():
+                self.show()
+        # Title bar must be on screen: clamp frame into available area.
+        if self.isVisible() and not self.isMaximized() and not self.isFullScreen():
+            available = self._available_geometry_for_window()
+            if not available.isEmpty():
+                frame = self.frameGeometry()
+                x = min(max(frame.x(), available.left()),
+                        max(available.left(), available.right() - frame.width() + 1))
+                y = min(max(frame.y(), available.top()),
+                        max(available.top(), available.bottom() - frame.height() + 1))
+                if (x, y) != (frame.x(), frame.y()):
+                    self.move(self.x() + x - frame.x(), self.y() + y - frame.y())
+
     def showEvent(self, event) -> None:
         super().showEvent(event)
+        self._ensure_native_window_controls()
         self._apply_windows_title_bar_theme()
         self._apply_windows_borderless_frame(self._effects_layout_active)
 
@@ -2483,12 +2516,18 @@ class MainWindow(QMainWindow):
         if waiting:
             self.instrument_label.setText('No output')
             self.instrument_label.setToolTip('Audio will resume when a Windows output device is available.')
+        elif name:
+            # Clear loading state: keys stay silent until the new sound
+            # is ready, so the old sound is never mistaken for it.
+            self.instrument_label.setText('Loading\u2026')
+            self.instrument_label.setToolTip(f'Loading {name} \u2014 keys are silent until it is ready.')
         else:
             self.instrument_label.setText('Instrument')
-            self.instrument_label.setToolTip(f'Loading {name}' if name else '')
+            self.instrument_label.setToolTip('')
         for control in (self.bank_combo, self.preset_combo, self.family_combo):
             control.set_loading(bool(name) and not waiting)
             control.setEnabled(not name and not waiting)
+        self.instrument_combo.setEnabled(not name and not waiting)
 
     def ask_audio_retry(self, detail: str) -> bool:
         response = self._show_themed_message(icon=QMessageBox.Warning, title='Audio Unavailable',

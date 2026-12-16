@@ -20,6 +20,13 @@ based on upstream 2.0.2), so installer/version comparisons stay sane.
 - Interface size slider works: the window no longer auto-shrinks the
   chosen interface scale back down to fit the screen.
 - Pitch shift starts at 0 on a fresh install.
+- Window close/minimize/maximize buttons are guaranteed outside
+  Effects fullscreen (leaving Effects restores the native title bar
+  and keeps it on screen).
+- Switching instruments now silences the piano while the new sound
+  loads ("Loading…" state, selector disabled) instead of playing the
+  previous sound; if loading fails, the previous sound returns with
+  an error message.
 - App data now lives in `%LOCALAPPDATA%\OpenPiano` (was
   `OpenPianoEl3ssal`); existing settings and added sounds are copied
   over automatically on first run, nothing is overwritten or deleted.
