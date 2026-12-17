@@ -291,9 +291,9 @@ class SheetsPanel(QFrame):
         height = px(29)
         self.grip.setFixedSize(px(54), height)
         grip_bottom = height - px(1) - px(3)
-        self.column.setContentsMargins(px(10), px(6), px(10), px(8))
-        self.column.setSpacing(px(6))
-        self.toolbar.setSpacing(px(8))
+        self.column.setContentsMargins(px(12), px(8), px(12), px(10))
+        self.column.setSpacing(px(8))
+        self.toolbar.setSpacing(px(10))
         self.document_row.setSpacing(px(12))
         self.document_tools.setSpacing(px(12))
         self.playback_tools.setSpacing(px(12))
@@ -314,20 +314,20 @@ class SheetsPanel(QFrame):
         hover = QColor(theme.border)
         hover = hover.darker(108) if QColor(theme.app_bg).lightness() > 128 else hover.lighter(128)
         self.setStyleSheet(f"""
-            QFrame#sheetsPanel {{ background: {theme.panel_bg}; border: 1px solid {theme.border}; border-radius: 8px; }}
+            QFrame#sheetsPanel {{ background: {theme.panel_bg}; border: 1px solid {theme.border}; border-bottom: 2px solid {theme.border}; border-radius: 8px; }}
             #sheetGrip {{ background: {theme.text_secondary}; border-radius: 1px;
                           margin: {px(1)}px {px(8)}px {grip_bottom}px; }}
             #sheetGrip:hover {{ background: {theme.text_primary}; }}
             QTextEdit {{ background: {theme.app_bg}; color: {theme.text_primary}; border: 1px solid {theme.border};
-                         border-radius: 5px; padding: {px(5)}px;
+                         border-radius: 8px; padding: {px(5)}px;
                          selection-background-color: {theme.accent}; }}
             QTextEdit:focus {{ border-color: {theme.accent}; }}
             QLabel {{ color: {theme.text_secondary}; background: transparent; font: 600 {px(11)}pt "Segoe UI"; }}
             QLabel#sheetTitle {{ font: 400 {px(10)}pt "Segoe UI"; }}
-            QFrame#sheetStepper {{ background: {theme.app_bg}; border: 1px solid {theme.border}; border-radius: 6px; }}
+            QFrame#sheetStepper {{ background: {theme.app_bg}; border: 1px solid {theme.border}; border-radius: 8px; }}
             QLabel#sheetNumber {{ color: {theme.text_primary}; font: 700 {px(10)}pt "Consolas"; }}
             QPushButton {{ color: {theme.text_primary}; background: {theme.app_bg};
-                border: 1px solid {theme.border}; border-radius: 6px; padding: 0 {px(4)}px;
+                border: 1px solid {theme.border}; border-radius: 8px; padding: 0 {px(4)}px;
                 font: 600 {px(10)}pt "Segoe UI"; }}
             #sheetOpenButton {{ background: transparent; border-color: transparent;
                 border-top-right-radius: 0; border-bottom-right-radius: 0; }}

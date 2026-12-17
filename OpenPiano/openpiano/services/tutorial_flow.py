@@ -124,7 +124,7 @@ class TutorialFlowService:
             {
                 "id": "sound_section",
                 "title": "Sound Settings",
-                "body": "Simple sound controls: Volume, Note strength (how hard keys are pressed), Pitch shift, and Sustain (how long notes ring). Hover any control for a plain explanation.",
+                "body": "Simple sound controls: Volume, Note strength (how hard keys are pressed), Pitch shift, Sustain (how long notes ring), and Sound output to choose laptop speakers or a headset. Hover any control for a plain explanation.",
                 "target": "sound_section",
             },
             {
@@ -165,7 +165,7 @@ class TutorialFlowService:
             {
                 "id": "interface_section",
                 "title": "Appearance",
-                "body": "Set the interface size, key colors and backlight fade. Choose Premium or Classic for a window, or Effects for a full-screen piano with a note visualizer.",
+                "body": "Choose Light, Dark or AMOLED (pure black) theme, set the interface size, key colors and backlight fade. Choose Premium or Classic for a window, or Effects for a full-screen piano with a note visualizer.",
                 "target": "interface_section",
             },
             {

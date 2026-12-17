@@ -2,6 +2,13 @@
 ; Built by .github/workflows/build-windows.yml after the PyInstaller step.
 ; AppId must match INNO_SETUP_APP_ID in OpenPiano/openpiano/core/config.py
 ; and intentionally differs from upstream so installs never clash.
+; UPGRADE CONTRACT (Ahmed, 17 Dec 2026): AppId never changes between
+; versions, so installing a newer .exe upgrades in place in the same
+; folder (never a second separate program). User data lives in
+; %LOCALAPPDATA%\OpenPiano (settings + added sounds; older builds'
+; OpenPianoEl3ssal folder is copied over by the app on first run) and
+; the installer never touches it: no [InstallDelete]/[UninstallDelete]
+; entries may target app data.
 
 #ifndef MyAppVersion
   #define MyAppVersion "2.2.0"
@@ -23,6 +30,12 @@ AppUpdatesURL={#MyAppURL}/releases
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
+UsePreviousAppDir=yes
+UsePreviousGroup=yes
+UsePreviousTasks=yes
+CloseApplications=yes
+CloseApplicationsFilter=OpenPiano.exe
+RestartApplications=no
 LicenseFile=..\LICENSE
 OutputDir=..\dist-installer
 OutputBaseFilename=OpenPianoSetup

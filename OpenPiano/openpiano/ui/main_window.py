@@ -44,7 +44,10 @@ from openpiano.core.config import (
     APP_VERSION,
     DEFAULT_MASTER_VOLUME,
     DEFAULT_PIANO_STYLE,
+    DEFAULT_TRANSPOSE,
     MASTER_VOLUME_MAX,
+    TRANSPOSE_MAX,
+    TRANSPOSE_MIN,
     UI_SCALE_MAX,
     UI_SCALE_MIN,
     UI_SCALE_STEP,
@@ -130,6 +133,8 @@ class MainWindow(QMainWindow):
     statsToggled = Signal(bool)
     midiInputDeviceChanged = Signal(str)
     midiInputDropdownOpened = Signal()
+    audioOutputDeviceChanged = Signal(str, str)
+    audioOutputDropdownOpened = Signal()
     recordingToggled = Signal(bool)
     saveRecordingRequested = Signal()
     allNotesOffRequested = Signal()
@@ -143,6 +148,7 @@ class MainWindow(QMainWindow):
     resetDefaultsRequested = Signal()
     pianoDownloadRequested = Signal()
     addSoundRequested = Signal()
+    removeSoundRequested = Signal()
     soundFilesDropped = Signal(list)
     pianoDownloadCanceled = Signal()
     resetKeyColorsRequested = Signal()
@@ -285,8 +291,8 @@ class MainWindow(QMainWindow):
         category_holder.setObjectName("settingsCategoryGroup")
         category_holder.setCursor(Qt.PointingHandCursor)
         category_layout = QVBoxLayout(category_holder)
-        category_layout.setContentsMargins(2, 2, 2, 2)
-        category_layout.setSpacing(0)
+        category_layout.setContentsMargins(6, 6, 6, 6)
+        category_layout.setSpacing(4)
         self.settings_navigation.addWidget(category_holder)
         divider = QFrame(self.settings_panel)
         divider.setObjectName("settingsDivider")
@@ -311,6 +317,11 @@ class MainWindow(QMainWindow):
             page_layout = QGridLayout(page)
             page_layout.setColumnStretch(1, 1)
             page_layout.setAlignment(Qt.AlignTop)
+            # Unified breathing room in every Settings tab (polish
+            # approved by Ahmed, 17 Dec 2026): nothing stuck together.
+            page_layout.setContentsMargins(16, 14, 16, 14)
+            page_layout.setHorizontalSpacing(14)
+            page_layout.setVerticalSpacing(12)
             return page, page_layout
 
         self.sound_card, sound_layout = add_page("Sound")
@@ -338,9 +349,9 @@ class MainWindow(QMainWindow):
             row=0, column=2,
             label_text="Pitch shift",
             slider_object_name="transposeSlider",
-            slider_range=(-21, 21),
-            slider_value=0,
-            value_text="+0",
+            slider_range=(TRANSPOSE_MIN, TRANSPOSE_MAX),
+            slider_value=DEFAULT_TRANSPOSE,
+            value_text=f"{DEFAULT_TRANSPOSE:+d}",
             on_value_changed=self._on_transpose_value_changed,
         )
         self.velocity_slider, self.velocity_value = add_labeled_slider_row(
@@ -390,6 +401,19 @@ class MainWindow(QMainWindow):
         self.sustain_fade_slider.setToolTip(
             "How quickly ringing notes fade away. Higher = notes die out faster."
         )
+        self.audio_output_combo = ChevronComboBox(self.sound_card)
+        self.audio_output_combo.setObjectName("audioOutputCombo")
+        self.audio_output_combo.setMinimumWidth(260)
+        self.audio_output_combo.addItem("Windows default output", "")
+        self.audio_output_combo.activated.connect(self._on_audio_output_index_changed)
+        self.audio_output_combo.popupAboutToShow.connect(self.audioOutputDropdownOpened.emit)
+        self.audio_output_combo.setToolTip(
+            "Where the piano sound comes out: laptop speakers or a headset. "
+            "Switching works right away, no restart needed. For Bluetooth, "
+            "pick the Stereo entry (not Hands-Free) for better sound."
+        )
+        add_settings_field(sound_layout, 3, 0, "Sound output (speakers / headset)",
+                           self.audio_output_combo)
 
         def choices(parent, labels):
             holder = QFrame(parent)
@@ -493,6 +517,21 @@ class MainWindow(QMainWindow):
             button.clicked.connect(lambda checked, selected_style=style: self._on_piano_style_clicked(checked, selected_style))
         add_settings_field(interface_layout, 3, 0, "Piano style", piano_style_holder)
 
+        theme_holder, self.theme_mode_group = choices(
+            self.interface_card, ("Light", "Dark", "AMOLED"))
+        self.theme_mode_buttons: dict[str, QPushButton] = {}
+        for index, mode_name in enumerate(("light", "dark", "amoled")):
+            button = self.theme_mode_group.button(index)
+            self.theme_mode_buttons[mode_name] = button
+            button.setToolTip(
+                "AMOLED: pure black background for OLED screens"
+                if mode_name == "amoled" else f"{mode_name.capitalize()} theme")
+            button.clicked.connect(
+                lambda checked, selected=mode_name:
+                checked and self.themeModeChanged.emit(selected))
+        self.theme_mode_buttons["dark"].setChecked(True)
+        add_settings_field(interface_layout, 5, 0, "Theme", theme_holder)
+
         self.anim_speed_combo = ChevronComboBox(self.interface_card)
         self.anim_speed_combo.setObjectName("animCombo")
         for speed, label in ANIMATION_SPEED_LABELS.items():
@@ -544,15 +583,37 @@ class MainWindow(QMainWindow):
         )
         self.add_sound_button.clicked.connect(self.addSoundRequested.emit)
 
+        self.remove_sound_button = QPushButton("Remove selected sound\u2026", self.general_page)
+        self.remove_sound_button.setObjectName("actionButton")
+        # Enabled (with a tooltip naming the sound) by set_instruments()
+        # only while one of the user's own sounds is selected.
+        self.remove_sound_button.setEnabled(False)
+        # Show the tooltip even while disabled, so it can explain why.
+        self.remove_sound_button.setAttribute(Qt.WA_AlwaysShowToolTips, True)
+        self.remove_sound_button.setToolTip(
+            "The built-in Grand Piano can't be removed \u2014 select one of "
+            "your added sounds first."
+        )
+        self.remove_sound_button.clicked.connect(self.removeSoundRequested.emit)
+
+        self.your_sounds_row = QWidget(self.general_page)
+        your_sounds_layout = QHBoxLayout(self.your_sounds_row)
+        your_sounds_layout.setContentsMargins(0, 0, 0, 0)
+        your_sounds_layout.setSpacing(8)
+        your_sounds_layout.addWidget(self.add_sound_button)
+        your_sounds_layout.addWidget(self.remove_sound_button)
+
         self.piano_download_button = QPushButton("Download Steinway D-274 Piano (~400 MB)", self.general_page)
         self.piano_download_button.setObjectName("actionButton")
         self.piano_download_button.clicked.connect(self._on_piano_download_button_clicked)
-        self.piano_installed_label = QLabel("Steinway D-274 installed", self.general_page)
-        self.piano_installed_label.setObjectName("settingLabel")
-        self.piano_installed_label.setToolTip("Choose Steinway D-274 in the Instrument list.")
+        # Single status line under the Optional piano button. A second
+        # "installed" label used to render here too; both word-wrapped
+        # into a narrow grid cell and overlapped (Ahmed, 17 Dec 2026).
         self.piano_download_status_label = QLabel("", self.general_page)
         self.piano_download_status_label.setObjectName("settingLabel")
         self.piano_download_status_label.setWordWrap(True)
+        self.piano_download_status_label.setSizePolicy(
+            QSizePolicy.Expanding, QSizePolicy.Preferred)
         self.piano_download_status_label.hide()
         self.set_piano_download_state(available=False)
         self.reset_defaults_button = QPushButton("Reset to defaults", self.general_page)
@@ -564,12 +625,14 @@ class MainWindow(QMainWindow):
         for row, (title, control) in enumerate((
             ("Sheet drafts", self.sheet_autosave),
             ("Version", self.releases_button),
-            ("Your sounds", self.add_sound_button),
+            ("Your sounds", self.your_sounds_row),
             ("Optional piano", self.piano_download_button),
         )):
             label = QLabel(title, self.general_page)
             label.setObjectName("settingLabel")
-            label.setBuddy(control)
+            label.setBuddy(
+                self.add_sound_button if control is self.your_sounds_row else control
+            )
             if control is self.releases_button:
                 label.setObjectName("updatesLabel")
                 self.version_label = QLabel(f"v{APP_VERSION}", self.general_page)
@@ -583,8 +646,11 @@ class MainWindow(QMainWindow):
                 general_layout.addWidget(label, row, 0)
             span = 2
             general_layout.addWidget(control, row, 1, 1, span, Qt.AlignLeft | Qt.AlignVCenter)
-        general_layout.addWidget(self.piano_installed_label, 3, 1, 1, 2, Qt.AlignLeft | Qt.AlignVCenter)
-        general_layout.addWidget(self.piano_download_status_label, 4, 1, 1, 2, Qt.AlignLeft | Qt.AlignVCenter)
+        # One full-width status row below the Optional piano button,
+        # spanning into the stretch column so wrapped text gets real
+        # width and row height; then Reset.
+        general_layout.addWidget(
+            self.piano_download_status_label, 4, 1, 1, 3)
         general_layout.addWidget(self.reset_defaults_button, 5, 0, 1, 3, Qt.AlignLeft | Qt.AlignVCenter)
         self._install_slider_styles()
         self._install_checkbox_styles()
@@ -627,11 +693,13 @@ class MainWindow(QMainWindow):
             "choose it in Controls > Instrument."
             if available or installed else "The Steinway D-274 download is not available right now."
         )
-        self.piano_installed_label.setVisible(installed)
-        self.piano_installed_label.setAccessibleDescription(status)
         self.piano_download_button.setAccessibleDescription(status)
-        self.piano_download_status_label.setText(status)
-        self.piano_download_status_label.setVisible(bool(status))
+        # Installed with no explicit status still gets one clear line.
+        display_status = status or (
+            "Steinway D-274 installed \u2713 — choose it in "
+            "Controls \u2192 Instrument." if installed else "")
+        self.piano_download_status_label.setText(display_status)
+        self.piano_download_status_label.setVisible(bool(display_status))
 
     def _build_controls_panel(self) -> None:
         self.controls_body = QWidget(self.controls_scroll)
@@ -946,6 +1014,8 @@ class MainWindow(QMainWindow):
 
         self.sheets_button = FooterButton("", self.footer_bar)
         self.sheets_button.setObjectName("footerIcon")
+        self.sheets_button.setFlat(True)
+        self.sheets_button.setIconSize(QSize(self._sp(FOOTER_ICON_SIZE), self._sp(FOOTER_ICON_SIZE)))
         self.sheets_button.setCheckable(True)
         self.sheets_button.toggled.connect(self._toggle_sheets)
 
@@ -967,6 +1037,7 @@ class MainWindow(QMainWindow):
             self.settings_toggle_button,
             self.stats_toggle_button,
             self.controls_toggle_button,
+            self.sheets_button,
             self.tutorial_button,
             self.website_button,
         ):
@@ -1011,7 +1082,7 @@ class MainWindow(QMainWindow):
         return build_theme_icon(mode=mode, size=size, color=self.theme.text_primary)
 
     def _refresh_footer_action_icons(self, size: int) -> None:
-        accent = self.theme.accent_hover if self._theme_mode == "dark" else self.theme.accent
+        accent = self.theme.accent_hover if self._theme_mode in ("dark", "amoled") else self.theme.accent
         for button, name in (
             (self.settings_toggle_button, "settings"),
             (self.controls_toggle_button, "controls"),
@@ -1072,8 +1143,10 @@ class MainWindow(QMainWindow):
         self._update_pin_tooltip(self._window_pinned)
 
     def _on_theme_toggle_clicked(self) -> None:
-        next_mode = "light" if self._theme_mode == "dark" else "dark"
-        self.themeModeChanged.emit(next_mode)
+        # Cycle Light -> Dark -> AMOLED (pure black) -> Light.
+        from openpiano.core.theme import next_theme_mode
+
+        self.themeModeChanged.emit(next_theme_mode(self._theme_mode))
 
     def _on_pin_toggled(self, checked: bool) -> None:
         self._apply_window_pin_state(bool(checked))
@@ -1328,7 +1401,7 @@ class MainWindow(QMainWindow):
         effects_backdrop = "#D9B4BA" if light_theme else self.theme.app_bg
         label_font = self._sp(11)
         stats_value_font = self._sp(12)
-        card_title_font = self._sp(12)
+        card_title_font = self._sp(11)
         button_font = self._sp(10)
         footer_font = max(8, int(round(10.2 * self._ui_scale)))
         combo_height = self._sp(24)
@@ -1384,7 +1457,7 @@ class MainWindow(QMainWindow):
                 text-align: left;
                 padding: {self._sp(6)}px {self._sp(10)}px;
                 border: 1px solid transparent;
-                border-radius: {self._sp(5)}px;
+                border-radius: 8px;
                 color: {self.theme.text_secondary};
                 background: transparent;
                 font: 600 {button_font}pt "Segoe UI";
@@ -1420,8 +1493,8 @@ class MainWindow(QMainWindow):
                 border-radius: 8px;
             }}
             #settingsCardTitle {{
-                color: {self.theme.text_primary};
-                font: 700 {card_title_font}pt "Segoe UI";
+                color: {self.theme.text_secondary};
+                font: 600 {card_title_font}pt "Segoe UI";
             }}
             #settingLabel {{
                 color: {self.theme.text_secondary};
@@ -1461,7 +1534,7 @@ class MainWindow(QMainWindow):
                 background: transparent;
                 color: {self.theme.text_secondary};
                 border: none;
-                border-radius: 6px;
+                border-radius: 8px;
                 padding: {self._sp(4)}px {self._sp(11)}px;
                 font: 600 {self._sp(11)}pt "Segoe UI";
             }}
@@ -1473,12 +1546,12 @@ class MainWindow(QMainWindow):
                 color: {accent_foreground};
                 background: {self.theme.accent};
             }}
-            #instrumentCombo, #bankCombo, #familyCombo, #presetCombo, #animCombo, #midiInputCombo, #sheetFileCombo {{
+            #instrumentCombo, #bankCombo, #familyCombo, #presetCombo, #animCombo, #midiInputCombo, #audioOutputCombo, #sheetFileCombo {{
                 background: {self.theme.app_bg};
                 color: {self.theme.text_primary};
                 border: 1px solid {self.theme.border};
-                border-radius: 6px;
-                padding: {self._sp(2)}px {self._sp(7)}px;
+                border-radius: 8px;
+                padding: {self._sp(3)}px {self._sp(8)}px;
                 padding-right: {self._sp(26)}px;
                 font: 600 {label_font}pt "Segoe UI";
                 min-height: {combo_height}px;
@@ -1486,20 +1559,25 @@ class MainWindow(QMainWindow):
             #controlsBody QComboBox {{
                 padding-right: {self._sp(6)}px;
             }}
+            #instrumentCombo:hover, #bankCombo:hover, #familyCombo:hover,
+            #presetCombo:hover, #animCombo:hover, #midiInputCombo:hover,
+            #audioOutputCombo:hover, #sheetFileCombo:hover {{
+                border-color: {self.theme.accent};
+            }}
             #instrumentCombo::drop-down,
             #bankCombo::drop-down,
             #familyCombo::drop-down,
             #presetCombo::drop-down,
             #animCombo::drop-down,
             #sheetFileCombo::drop-down,
-            #midiInputCombo::drop-down {{
+            #midiInputCombo::drop-down, #audioOutputCombo::drop-down {{
                 subcontrol-origin: padding;
                 subcontrol-position: top right;
                 width: {self._sp(24)}px;
                 border: none;
                 border-left: 1px solid {self.theme.border};
-                border-top-right-radius: 6px;
-                border-bottom-right-radius: 6px;
+                border-top-right-radius: 8px;
+                border-bottom-right-radius: 8px;
                 background: {self.theme.panel_bg};
             }}
             #instrumentCombo::down-arrow,
@@ -1508,7 +1586,7 @@ class MainWindow(QMainWindow):
             #presetCombo::down-arrow,
             #animCombo::down-arrow,
             #sheetFileCombo::down-arrow,
-            #midiInputCombo::down-arrow {{
+            #midiInputCombo::down-arrow, #audioOutputCombo::down-arrow {{
                 image: none;
                 width: 0px;
                 height: 0px;
@@ -1523,7 +1601,7 @@ class MainWindow(QMainWindow):
             #presetCombo QAbstractItemView,
             #animCombo QAbstractItemView,
             #sheetFileCombo QAbstractItemView,
-            #midiInputCombo QAbstractItemView {{
+            #midiInputCombo QAbstractItemView, #audioOutputCombo QAbstractItemView {{
                 background: {self.theme.panel_bg};
                 color: {self.theme.text_primary};
                 border: 1px solid {self.theme.border};
@@ -1544,8 +1622,8 @@ class MainWindow(QMainWindow):
                 background: {self.theme.panel_bg};
                 color: {self.theme.text_primary};
                 border: 1px solid {self.theme.border};
-                border-radius: 6px;
-                padding: {self._sp(4)}px {self._sp(8)}px;
+                border-radius: 8px;
+                padding: {self._sp(5)}px {self._sp(10)}px;
                 font: 600 {button_font}pt "Segoe UI";
             }}
             #recordingTimer {{
@@ -1558,6 +1636,12 @@ class MainWindow(QMainWindow):
             }}
             #colorButton:hover, #actionButton:hover {{
                 background: {self.theme.accent};
+                border-color: {self.theme.accent};
+                color: {accent_foreground};
+            }}
+            #colorButton:pressed, #actionButton:pressed {{
+                background: {self.theme.accent_hover};
+                border-color: {self.theme.accent_hover};
                 color: {accent_foreground};
             }}
             #actionButton:disabled {{
@@ -1721,6 +1805,7 @@ class MainWindow(QMainWindow):
         elif self.isFullScreen():
             self.setWindowState(self.windowState() & ~Qt.WindowFullScreen)
         self._apply_windows_borderless_frame(False)
+        self._ensure_native_window_controls()
         previous = self._effects_previous_geometry
         self._effects_previous_geometry = None
         return previous
@@ -1987,6 +2072,14 @@ class MainWindow(QMainWindow):
         return True
 
     def _fit_to_available_screen(self) -> None:
+        """Keep the window on screen without changing the user's scale.
+
+        This used to shrink the interface scale step by step until the
+        window fit, which fought the Interface size slider: raising the
+        size immediately auto-shrank it back (Ahmed's test, 17 Dec
+        2026). Now the window itself is clamped/moved into the
+        available area and the chosen scale is left alone.
+        """
         if self._fitting_to_screen or self.isFullScreen() or self.isMaximized():
             return
         available = self._available_geometry_for_window()
@@ -1996,25 +2089,18 @@ class MainWindow(QMainWindow):
         width_margin = max(24, frame.width() - self.width() + 8)
         max_width = max(1, available.width() - width_margin)
         max_height = self._available_client_height(available)
-        initial_scale = self._ui_scale
         self._fitting_to_screen = True
         try:
-            for _ in range(self._ui_scale_steps + 1):
-                current_size = self.sizeHint() if self._effects_layout_active else self.size()
-                if current_size.width() <= max_width and current_size.height() <= max_height:
-                    break
-                if self._ui_scale <= UI_SCALE_MIN + 0.001:
-                    break
-                ratio = min(max_width / max(1, current_size.width()),
-                            max_height / max(1, current_size.height()))
-                steps = int((self._ui_scale * ratio - UI_SCALE_MIN) / UI_SCALE_STEP)
-                fitted_scale = round(max(UI_SCALE_MIN, min(
-                    UI_SCALE_MIN + max(0, steps) * UI_SCALE_STEP,
-                    self._ui_scale - UI_SCALE_STEP)), 2)
-                self.set_ui_scale(fitted_scale)
-                self.refresh_fixed_size()
-            if not self._tutorial_mode and abs(self._ui_scale - initial_scale) >= 0.001:
-                self.uiScaleChanged.emit(self._ui_scale)
+            width = min(self.width(), max_width)
+            height = min(self.height(), max_height)
+            if (width, height) != (self.width(), self.height()):
+                self.resize(width, height)
+            x = min(max(self.x(), available.left()),
+                    max(available.left(), available.right() - width + 1))
+            y = min(max(self.y(), available.top()),
+                    max(available.top(), available.bottom() - height + 1))
+            if (x, y) != (self.x(), self.y()):
+                self.move(x, y)
         finally:
             self._fitting_to_screen = False
 
@@ -2107,8 +2193,40 @@ class MainWindow(QMainWindow):
         self._sync_keybind_overlay()
         self._position_effects_overlays()
 
+    def _ensure_native_window_controls(self) -> None:
+        """Guarantee close/minimize/maximize outside Effects mode.
+
+        Effects style is frameless fullscreen by design; leaving it (or
+        a saved position/scale change) must never strand the user
+        without the native title bar (Ahmed, 17 Dec 2026).
+        """
+        if self._effects_layout_active:
+            return
+        flags = self.windowFlags()
+        flags &= ~Qt.FramelessWindowHint
+        flags |= (Qt.WindowTitleHint | Qt.WindowSystemMenuHint
+                  | Qt.WindowMinimizeButtonHint | Qt.WindowMaximizeButtonHint
+                  | Qt.WindowCloseButtonHint)
+        if flags != self.windowFlags():
+            was_visible = self.isVisible()
+            self.setWindowFlags(flags)
+            if was_visible and not self.isMaximized() and not self.isFullScreen():
+                self.show()
+        # Title bar must be on screen: clamp frame into available area.
+        if self.isVisible() and not self.isMaximized() and not self.isFullScreen():
+            available = self._available_geometry_for_window()
+            if not available.isEmpty():
+                frame = self.frameGeometry()
+                x = min(max(frame.x(), available.left()),
+                        max(available.left(), available.right() - frame.width() + 1))
+                y = min(max(frame.y(), available.top()),
+                        max(available.top(), available.bottom() - frame.height() + 1))
+                if (x, y) != (frame.x(), frame.y()):
+                    self.move(self.x() + x - frame.x(), self.y() + y - frame.y())
+
     def showEvent(self, event) -> None:
         super().showEvent(event)
+        self._ensure_native_window_controls()
         self._apply_windows_title_bar_theme()
         self._apply_windows_borderless_frame(self._effects_layout_active)
 
@@ -2167,6 +2285,35 @@ class MainWindow(QMainWindow):
             address = f"Bank {bank}, preset {preset}"
             if address not in self.preset_combo.itemText(index):
                 self.preset_combo.setItemData(index, f"MIDI bank {bank}, preset {preset}", Qt.ToolTipRole)
+
+    def _on_audio_output_index_changed(self, index: int) -> None:
+        if index < 0:
+            return
+        device_id = self.audio_output_combo.itemData(index, role=Qt.UserRole)
+        if isinstance(device_id, str):
+            self.audioOutputDeviceChanged.emit(device_id, self.audio_output_combo.itemText(index))
+
+    def set_audio_output_devices(self, devices: list[dict], selected_id: str,
+                                 selected_name: str = "") -> None:
+        combo = self.audio_output_combo
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItem("Windows default output", "")
+        seen = {""}
+        for device in devices:
+            device_id = str(device.get("id") or "")
+            if not device_id or device_id in seen:
+                continue
+            seen.add(device_id)
+            label = str(device.get("name") or "Audio output")
+            if device.get("is_default"):
+                label += " (Windows default)"
+            combo.addItem(label, device_id)
+        if selected_id and selected_id not in seen:
+            combo.addItem(f"{selected_name or 'Chosen output'} (not connected)", selected_id)
+        index = combo.findData(selected_id or "")
+        combo.setCurrentIndex(index if index >= 0 else 0)
+        combo.blockSignals(False)
 
     def _on_midi_input_index_changed(self, index: int) -> None:
         if index < 0:
@@ -2389,12 +2536,18 @@ class MainWindow(QMainWindow):
         if waiting:
             self.instrument_label.setText('No output')
             self.instrument_label.setToolTip('Audio will resume when a Windows output device is available.')
+        elif name:
+            # Clear loading state: keys stay silent until the new sound
+            # is ready, so the old sound is never mistaken for it.
+            self.instrument_label.setText('Loading\u2026')
+            self.instrument_label.setToolTip(f'Loading {name} \u2014 keys are silent until it is ready.')
         else:
             self.instrument_label.setText('Instrument')
-            self.instrument_label.setToolTip(f'Loading {name}' if name else '')
+            self.instrument_label.setToolTip('')
         for control in (self.bank_combo, self.preset_combo, self.family_combo):
             control.set_loading(bool(name) and not waiting)
             control.setEnabled(not name and not waiting)
+        self.instrument_combo.setEnabled(not name and not waiting)
 
     def ask_audio_retry(self, detail: str) -> bool:
         response = self._show_themed_message(icon=QMessageBox.Warning, title='Audio Unavailable',
@@ -2414,7 +2567,7 @@ class MainWindow(QMainWindow):
         hwnd = int(widget.winId())
         if hwnd <= 0:
             return
-        use_dark_title_bar = 1 if self._theme_mode == "dark" else 0
+        use_dark_title_bar = 0 if self._theme_mode == "light" else 1
         try:
             import ctypes
 
@@ -2508,6 +2661,22 @@ class MainWindow(QMainWindow):
             selected=str(selected_id or ""),
             default_index=0,
         )
+        selected = next(
+            (item for item in instruments if item.id == str(selected_id or "")),
+            None,
+        )
+        removable = selected is not None and selected.source == "localappdata"
+        self.remove_sound_button.setEnabled(removable)
+        if removable:
+            self.remove_sound_button.setToolTip(
+                f"Remove \u201c{selected.name}\u201d from OpenPiano. "
+                "You will be asked to confirm first."
+            )
+        else:
+            self.remove_sound_button.setToolTip(
+                "The built-in Grand Piano can't be removed \u2014 select one of "
+                "your added sounds first."
+            )
 
     def set_bank_preset_options(
         self,
@@ -2679,7 +2848,9 @@ class MainWindow(QMainWindow):
             self._keybind_overlay.hide()
 
     def set_theme_mode(self, mode: str) -> None:
-        self._theme_mode = "light" if mode == "light" else "dark"
+        from openpiano.core.theme import normalize_theme_mode
+
+        self._theme_mode = normalize_theme_mode(mode)
         if not hasattr(self, "theme_toggle_button"):
             self._apply_windows_title_bar_theme()
             return
@@ -2689,14 +2860,20 @@ class MainWindow(QMainWindow):
             self.pin_toggle_button.setIconSize(QSize(icon_px, icon_px))
         self._refresh_footer_action_icons(icon_px)
         self._refresh_pin_toggle_icon()
-        if self._theme_mode == "dark":
-            self.theme_toggle_button.setText("")
-            self.theme_toggle_button.setIcon(self._build_theme_icon("moon"))
-            self.theme_toggle_button.setToolTip("Switch to light mode")
-        else:
-            self.theme_toggle_button.setText("")
+        for mode_name, button in getattr(self, "theme_mode_buttons", {}).items():
+            button.blockSignals(True)
+            button.setChecked(mode_name == self._theme_mode)
+            button.blockSignals(False)
+        self.theme_toggle_button.setText("")
+        if self._theme_mode == "light":
             self.theme_toggle_button.setIcon(self._build_theme_icon("sun"))
-            self.theme_toggle_button.setToolTip("Switch to dark mode")
+            self.theme_toggle_button.setToolTip("Theme: Light \u2014 click for Dark")
+        elif self._theme_mode == "dark":
+            self.theme_toggle_button.setIcon(self._build_theme_icon("moon"))
+            self.theme_toggle_button.setToolTip("Theme: Dark \u2014 click for AMOLED (pure black)")
+        else:
+            self.theme_toggle_button.setIcon(self._build_theme_icon("moon"))
+            self.theme_toggle_button.setToolTip("Theme: AMOLED (pure black) \u2014 click for Light")
         self._apply_windows_title_bar_theme()
 
     def set_ui_scale(self, scale: float) -> None:

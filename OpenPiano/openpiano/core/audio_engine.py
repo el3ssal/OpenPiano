@@ -189,6 +189,7 @@ class FluidSynthAudioEngine:
         self._closed = False
         self._output_started = False
         self._output_profile = None
+        self._output_device_id = ""
         try:
             self._create_synth()
             if start_output:
@@ -294,14 +295,33 @@ class FluidSynthAudioEngine:
         if (sys.platform == 'win32' and driver == 'wasapi'
                 and not device and kwargs.get('sample_format') == 'float'):
             start_protected_audio_driver(self._fluidsynth_module, self._synth, self.sample_rate,
-                                         wasapi_periods=int(kwargs.get('periods', 3)))
+                                         wasapi_periods=int(kwargs.get('periods', 3)),
+                                         device_id=self._output_device_id or None)
         else:
             start_protected_audio_driver(self._fluidsynth_module, self._synth, self.sample_rate)
         self._output_profile = dict(kwargs)
         return driver or str(self._synth.get_setting('audio.driver') or '')
 
+    def set_output_device_preference(self, device_id: str) -> None:
+        """Remember the chosen playback device; applied on next output start."""
+        self._output_device_id = str(device_id or "").strip()
+
     def _start_synth(self, preferred_driver: str | None = None, *, stop_event=None) -> str:
         self.check_output_available()
+        try:
+            return self._start_synth_attempts(preferred_driver, stop_event=stop_event)
+        except Exception:
+            if not self._output_device_id:
+                raise
+            # Chosen device disappeared/failed: keep the preference for
+            # later, but play through the Windows default now.
+            chosen, self._output_device_id = self._output_device_id, ""
+            try:
+                return self._start_synth_attempts(preferred_driver, stop_event=stop_event)
+            finally:
+                self._output_device_id = chosen
+
+    def _start_synth_attempts(self, preferred_driver: str | None = None, *, stop_event=None) -> str:
         last_error: Exception | None = None
         for kwargs in self._start_driver_attempts(preferred_driver):
             if stop_event is not None and stop_event.is_set():

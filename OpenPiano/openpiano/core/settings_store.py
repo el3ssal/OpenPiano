@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 from openpiano.core.config import (
-    APP_NAME,
     DATA_DIR_NAME,
+    DEFAULT_TRANSPOSE,
     DEFAULT_PIANO_STYLE,
     DEFAULT_MASTER_VOLUME,
     DEFAULT_NOTE_VELOCITY,
@@ -41,9 +41,10 @@ from openpiano.core.keymap import (
 from openpiano.core.keybind_remap import migrate_legacy_keybinds
 from openpiano.core.normalize import clamp_int
 from openpiano.core.audio_levels import normalize_volume
+from openpiano.core.data_migration import migrate_legacy_data_dir
 
 SETTINGS_FILE_NAME = "OpenPiano_config.json"
-ThemeMode = Literal["dark", "light"]
+ThemeMode = Literal["dark", "light", "amoled"]
 AnimationSpeed = Literal["instant", "fast", "normal", "slow", "very_slow"]
 
 
@@ -59,7 +60,12 @@ class AppSettings:
     velocity: int = DEFAULT_NOTE_VELOCITY
     show_stats: bool = True
     controls_open: bool = False
-    transpose: int = 0
+    transpose: int = DEFAULT_TRANSPOSE
+    # One-time 2.2.0 migration: pitch shift reset to 0 on first run
+    # after upgrading (Ahmed, 17 Dec 2026). Fresh installs start True;
+    # settings files written before 2.2.0 lack the key, so loading one
+    # resets transpose to 0 once, then later user changes persist.
+    pitch_shift_reset_v220: bool = True
     sustain_percent: int = 100
     sustain_fade: int = 0
     hold_space_for_sustain: bool = False
@@ -72,6 +78,8 @@ class AppSettings:
     piano_style: PianoStyle = DEFAULT_PIANO_STYLE
     animation_speed: AnimationSpeed = "instant"
     midi_input_device: str = ""
+    audio_output_device_id: str = ""
+    audio_output_device_name: str = ""
     white_key_color: str = ""
     white_key_pressed_color: str = ""
     black_key_color: str = ""
@@ -181,7 +189,7 @@ def _clamp_velocity(value: Any) -> int:
 
 
 def _clamp_theme_mode(value: Any) -> ThemeMode:
-    return value if isinstance(value, str) and value in {"dark", "light"} else DEFAULT_THEME_MODE
+    return value if isinstance(value, str) and value in {"dark", "light", "amoled"} else DEFAULT_THEME_MODE
 
 
 def _clamp_animation_speed(value: Any) -> AnimationSpeed:
@@ -313,23 +321,13 @@ def _preserve_previous_settings(file_path: Path) -> None:
         raise
 
 
-def _legacy_settings_path() -> Path | None:
-    """Pre-separation settings location, shared with upstream installs."""
-    local_app_data = os.environ.get("LOCALAPPDATA")
-    if not local_app_data:
-        return None
-    return Path(local_app_data) / APP_NAME / SETTINGS_FILE_NAME
-
 
 def load_settings(path: Path | None = None) -> AppSettings:
+    if path is None:
+        # Copy settings/soundfonts from the old OpenPianoEl3ssal folder
+        # into %LOCALAPPDATA%\OpenPiano if needed (never overwrites).
+        migrate_legacy_data_dir()
     file_path = _settings_path(path)
-    if path is None and not file_path.exists():
-        # One-time migration: first run after the identity separation
-        # reads the old shared-folder settings; the next save writes to
-        # the fork's own folder. The old file is left untouched.
-        legacy = _legacy_settings_path()
-        if legacy is not None and legacy != file_path and legacy.exists():
-            file_path = legacy
     if not file_path.exists():
         return AppSettings()
     try:
@@ -346,7 +344,11 @@ def load_settings(path: Path | None = None) -> AppSettings:
     velocity = _clamp_velocity(payload.get("velocity"))
     show_stats = _clamp_bool(payload.get("show_stats"), True)
     controls_open = _clamp_bool(payload.get("controls_open"), False)
-    transpose = _clamp_transpose(payload.get("transpose"))
+    pitch_shift_reset_v220 = payload.get("pitch_shift_reset_v220") is True
+    transpose = (
+        _clamp_transpose(payload.get("transpose"))
+        if pitch_shift_reset_v220 else DEFAULT_TRANSPOSE
+    )
     sustain_percent = _clamp_sustain_percent(payload.get("sustain_percent"))
     sustain_fade = _clamp_sustain_fade(payload.get("sustain_fade"))
     hold_space_for_sustain = _clamp_bool(payload.get("hold_space_for_sustain"), False)
@@ -382,6 +384,7 @@ def load_settings(path: Path | None = None) -> AppSettings:
         show_stats=show_stats,
         controls_open=controls_open,
         transpose=transpose,
+        pitch_shift_reset_v220=True,
         sustain_percent=sustain_percent,
         sustain_fade=sustain_fade,
         hold_space_for_sustain=hold_space_for_sustain,
@@ -399,6 +402,8 @@ def load_settings(path: Path | None = None) -> AppSettings:
         sheet_speed=_clamp_int(payload.get("sheet_speed"), 20, 2, 100),
         sheet_text_size=_clamp_int(payload.get("sheet_text_size"), 100, 70, 200),
         midi_input_device=midi_input_device,
+        audio_output_device_id=str(payload.get("audio_output_device_id") or "")[:512],
+        audio_output_device_name=str(payload.get("audio_output_device_name") or "")[:256],
         white_key_color=white_key_color,
         white_key_pressed_color=white_key_pressed_color,
         black_key_color=black_key_color,
@@ -421,6 +426,7 @@ def save_settings(settings: AppSettings, path: Path | None = None) -> None:
         "show_stats": _clamp_bool(settings.show_stats, True),
         "controls_open": _clamp_bool(settings.controls_open, False),
         "transpose": _clamp_transpose(settings.transpose),
+        "pitch_shift_reset_v220": True,
         "sustain_percent": _clamp_sustain_percent(settings.sustain_percent),
         "sustain_fade": _clamp_sustain_fade(settings.sustain_fade),
         "hold_space_for_sustain": _clamp_bool(settings.hold_space_for_sustain, False),
@@ -443,6 +449,8 @@ def save_settings(settings: AppSettings, path: Path | None = None) -> None:
         "sheet_speed": settings.sheet_speed,
         "sheet_text_size": settings.sheet_text_size,
         "midi_input_device": _clamp_midi_device_name(settings.midi_input_device),
+        "audio_output_device_id": str(settings.audio_output_device_id or "")[:512],
+        "audio_output_device_name": str(settings.audio_output_device_name or "")[:256],
         "white_key_color": _clamp_color(settings.white_key_color),
         "white_key_pressed_color": _clamp_color(settings.white_key_pressed_color),
         "black_key_color": _clamp_color(settings.black_key_color),

@@ -156,18 +156,21 @@ def build_footer_stylesheet(theme, scale, mode, *, frame_name='appFooter'):
 QFrame#{frame_name} {{ background: {theme.app_bg}; border: none; }}
 {scope}#footerIcon {{
     background: transparent; color: {theme.text_primary};
-    border: 1px solid transparent; border-radius: {px(6)}px;
+    border: 1px solid transparent; border-radius: {px(8)}px;
     min-width: {box}px; max-width: {box}px;
     min-height: {box}px; max-height: {box}px; padding: 0; margin: 0;
 }}
 {scope}#footerLink {{
     background: transparent; color: {theme.text_primary};
-    border: 1px solid transparent; border-radius: {px(6)}px;
+    border: 1px solid transparent; border-radius: {px(8)}px;
     min-height: {box}px; padding: 0 {max(6, px(8))}px;
     font: 600 {font:.1f}pt "Segoe UI";
 }}
 {scope}#footerIcon:hover, {scope}#footerLink:hover {{
     background: {theme.panel_bg}; border-color: transparent;
+}}
+{scope}#footerIcon:checked {{
+    background: {theme.panel_bg}; border-color: {accent};
 }}
 {scope}#footerIcon[keyboardFocus="true"]:focus,
 {scope}#footerLink[keyboardFocus="true"]:focus {{ border-color: {theme.text_secondary}; }}

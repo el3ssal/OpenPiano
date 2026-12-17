@@ -15,6 +15,7 @@ from openpiano.core.config import (
     INSTRUMENT_PRESET_MAX,
     INSTRUMENT_PRESET_MIN,
 )
+from openpiano.core.data_migration import migrate_legacy_data_dir
 from openpiano.core.normalize import clamp_int
 from openpiano.core.runtime_paths import app_local_data_dir, project_root, resource_root
 
@@ -51,12 +52,29 @@ def localappdata_fonts_dir() -> Path:
 
 
 def ensure_user_fonts_dir() -> Path:
+    migrate_legacy_data_dir()
     target = localappdata_fonts_dir()
     try:
         target.mkdir(parents=True, exist_ok=True)
     except Exception:
         return target
     return target
+
+
+def is_deletable_user_sound(item: InstrumentInfo, user_dir: Path) -> bool:
+    """True only for a user sound file directly inside the user sounds folder.
+
+    The built-in piano is never deletable, and neither is anything outside
+    ``user_dir`` (or in a subfolder of it), whatever its source claims.
+    """
+    if item.source != "localappdata":
+        return False
+    if item.path.suffix.lower() not in SOUNDFONT_EXTENSIONS:
+        return False
+    try:
+        return item.path.resolve().parent == user_dir.resolve()
+    except (OSError, RuntimeError):
+        return False
 
 
 def _safe_label(text: str) -> str:

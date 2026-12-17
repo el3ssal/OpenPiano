@@ -3,6 +3,11 @@
 #include <mmdeviceapi.h>
 #include <audioclient.h>
 #include <avrt.h>
+#include <functiondiscoverykeys_devpkey.h>
+#include <propsys.h>
+#include <propvarutil.h>
+#include <string.h>
+#include <wchar.h>
 #include <new>
 #include <stdint.h>
 #include <stdlib.h>
@@ -339,6 +344,66 @@ API wasapi_output *op_wasapi_open(void *render, unsigned int rate, unsigned int 
     }
     SetEvent(state->activate);
     return state;
+}
+
+
+// Lists active render endpoints into buffer as lines "id\tname\tis_default\n".
+// Returns number of endpoints written, or negative HRESULT on failure.
+API int op_wasapi_list_endpoints(wchar_t *buffer, int capacity) {
+    if (!buffer || capacity < 2) return (int)E_INVALIDARG;
+    buffer[0] = L'\0';
+    HRESULT init = CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    const bool com = SUCCEEDED(init) || init == RPC_E_CHANGED_MODE;
+    IMMDeviceEnumerator *enumerator = NULL;
+    IMMDeviceCollection *collection = NULL;
+    IMMDevice *fallback = NULL;
+    wchar_t *default_id = NULL;
+    int written = 0;
+    size_t used = 0;
+    HRESULT result = CoCreateInstance(__uuidof(MMDeviceEnumerator), NULL, CLSCTX_ALL,
+                                      __uuidof(IMMDeviceEnumerator), (void **)&enumerator);
+    if (FAILED(result)) goto done;
+    if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(eRender, eMultimedia, &fallback)))
+        fallback->GetId(&default_id);
+    result = enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, &collection);
+    if (FAILED(result)) goto done;
+    {
+        UINT count = 0;
+        result = collection->GetCount(&count);
+        if (FAILED(result)) goto done;
+        for (UINT i = 0; i < count; ++i) {
+            IMMDevice *device = NULL;
+            wchar_t *id = NULL;
+            IPropertyStore *store = NULL;
+            PROPVARIANT name;
+            PropVariantInit(&name);
+            if (SUCCEEDED(collection->Item(i, &device)) && SUCCEEDED(device->GetId(&id)) && id) {
+                const wchar_t *label = L"Audio output";
+                if (SUCCEEDED(device->OpenPropertyStore(STGM_READ, &store)) &&
+                    SUCCEEDED(store->GetValue(PKEY_Device_FriendlyName, &name)) &&
+                    name.vt == VT_LPWSTR && name.pwszVal && *name.pwszVal)
+                    label = name.pwszVal;
+                const int is_default = (default_id && wcscmp(id, default_id) == 0) ? 1 : 0;
+                const size_t need = wcslen(id) + wcslen(label) + 4;
+                if (used + need < (size_t)capacity) {
+                    used += (size_t)swprintf(buffer + used, (size_t)capacity - used,
+                                             L"%s\t%s\t%d\n", id, label, is_default);
+                    ++written;
+                }
+            }
+            PropVariantClear(&name);
+            if (store) store->Release();
+            if (id) CoTaskMemFree(id);
+            if (device) device->Release();
+        }
+    }
+done:
+    if (default_id) CoTaskMemFree(default_id);
+    if (fallback) fallback->Release();
+    if (collection) collection->Release();
+    if (enumerator) enumerator->Release();
+    if (com && SUCCEEDED(init)) CoUninitialize();
+    return FAILED(result) ? (int)result : written;
 }
 
 API void op_wasapi_stats(wasapi_output *state, int64_t *values) {
