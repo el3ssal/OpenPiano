@@ -54,7 +54,10 @@ no account, free and open source.**
 - Custom key mappings with save, discard, and undo.
 - Adjustable volume, note strength, sustain (ring-out), pitch shift,
   animation speed, and interface size.
-- Themes and individual piano key colors.
+- Light, dark, and AMOLED pure-black themes, plus individual piano
+  key colors.
+- Sound output selector (speakers/headset) with live switching, and
+  sliders that jump to where you click on the track.
 - Built-in tutorial you can reopen at any time.
 - Record a performance and save it as editable MIDI (`.mid`) or
   rendered WAV audio (`.wav`).
