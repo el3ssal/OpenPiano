@@ -606,13 +606,14 @@ class MainWindow(QMainWindow):
         self.piano_download_button = QPushButton("Download Steinway D-274 Piano (~400 MB)", self.general_page)
         self.piano_download_button.setObjectName("actionButton")
         self.piano_download_button.clicked.connect(self._on_piano_download_button_clicked)
-        self.piano_installed_label = QLabel("Steinway D-274 installed \u2713 — choose it in Controls \u2192 Instrument.", self.general_page)
-        self.piano_installed_label.setObjectName("settingLabel")
-        self.piano_installed_label.setWordWrap(True)
-        self.piano_installed_label.setToolTip("Choose Steinway D-274 in the Instrument list.")
+        # Single status line under the Optional piano button. A second
+        # "installed" label used to render here too; both word-wrapped
+        # into a narrow grid cell and overlapped (Ahmed, 17 Dec 2026).
         self.piano_download_status_label = QLabel("", self.general_page)
         self.piano_download_status_label.setObjectName("settingLabel")
         self.piano_download_status_label.setWordWrap(True)
+        self.piano_download_status_label.setSizePolicy(
+            QSizePolicy.Expanding, QSizePolicy.Preferred)
         self.piano_download_status_label.hide()
         self.set_piano_download_state(available=False)
         self.reset_defaults_button = QPushButton("Reset to defaults", self.general_page)
@@ -645,12 +646,12 @@ class MainWindow(QMainWindow):
                 general_layout.addWidget(label, row, 0)
             span = 2
             general_layout.addWidget(control, row, 1, 1, span, Qt.AlignLeft | Qt.AlignVCenter)
-        # Rows below the Optional piano button: installed note, then
-        # download status, then Reset. (The installed label used to sit
-        # in row 3, the button's own cell, so the texts overlapped.)
-        general_layout.addWidget(self.piano_installed_label, 4, 1, 1, 2, Qt.AlignLeft | Qt.AlignVCenter)
-        general_layout.addWidget(self.piano_download_status_label, 5, 1, 1, 2, Qt.AlignLeft | Qt.AlignVCenter)
-        general_layout.addWidget(self.reset_defaults_button, 6, 0, 1, 3, Qt.AlignLeft | Qt.AlignVCenter)
+        # One full-width status row below the Optional piano button,
+        # spanning into the stretch column so wrapped text gets real
+        # width and row height; then Reset.
+        general_layout.addWidget(
+            self.piano_download_status_label, 4, 1, 1, 3)
+        general_layout.addWidget(self.reset_defaults_button, 5, 0, 1, 3, Qt.AlignLeft | Qt.AlignVCenter)
         self._install_slider_styles()
         self._install_checkbox_styles()
 
@@ -692,11 +693,13 @@ class MainWindow(QMainWindow):
             "choose it in Controls > Instrument."
             if available or installed else "The Steinway D-274 download is not available right now."
         )
-        self.piano_installed_label.setVisible(installed)
-        self.piano_installed_label.setAccessibleDescription(status)
         self.piano_download_button.setAccessibleDescription(status)
-        self.piano_download_status_label.setText(status)
-        self.piano_download_status_label.setVisible(bool(status))
+        # Installed with no explicit status still gets one clear line.
+        display_status = status or (
+            "Steinway D-274 installed \u2713 — choose it in "
+            "Controls \u2192 Instrument." if installed else "")
+        self.piano_download_status_label.setText(display_status)
+        self.piano_download_status_label.setVisible(bool(display_status))
 
     def _build_controls_panel(self) -> None:
         self.controls_body = QWidget(self.controls_scroll)

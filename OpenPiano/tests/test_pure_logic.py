@@ -132,7 +132,8 @@ class SettingsMigrationTests(unittest.TestCase):
                 with mock.patch.dict(os.environ, {"LOCALAPPDATA": tmp}):
                     loaded = settings_store.load_settings()
                     self.assertEqual(loaded.volume, 0.25)
-                    self.assertEqual(loaded.transpose, 3)
+                    # Pre-2.2.0 settings: pitch shift reset to 0 once.
+                    self.assertEqual(loaded.transpose, 0)
                     # New saves go to the fork's own folder.
                     settings_store.save_settings(loaded)
                     self.assertTrue(
@@ -170,6 +171,17 @@ class FreshInstallDefaultTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             loaded = settings_store.load_settings(Path(tmp) / "missing.json")
             self.assertEqual(loaded.transpose, 0)
+
+    def test_pitch_shift_one_time_reset_on_upgrade(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "settings.json"
+            path.write_text('{"transpose": 14}', encoding="utf-8")
+            loaded = settings_store.load_settings(path)
+            self.assertEqual(loaded.transpose, 0)
+            # User changes it afterwards: must persist, not reset again.
+            from dataclasses import replace
+            settings_store.save_settings(replace(loaded, transpose=5), path)
+            self.assertEqual(settings_store.load_settings(path).transpose, 5)
 
     def test_data_dir_name_is_openpiano(self):
         self.assertEqual(DATA_DIR_NAME, "OpenPiano")

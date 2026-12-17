@@ -76,28 +76,35 @@ class FooterAndSliderTests(unittest.TestCase):
             slider.close()
 
 
-    def test_steinway_installed_label_does_not_overlap_button(self) -> None:
+    def test_steinway_single_status_line_no_overlap(self) -> None:
         from openpiano.core.theme import get_theme
         from openpiano.ui.main_window import MainWindow
 
         window = MainWindow(theme=get_theme("dark"))
-        window.resize(1100, 700)
+        window.resize(900, 700)
         window.show()
-        # General tab (index 3) must be the visible page, otherwise the
-        # label is hidden by its ancestors and has no real geometry.
         window.settings_panel.show()
         window._select_settings_page(3)
-        window.set_piano_download_state(available=True, installed=True)
+        # Installed + explicit status (the exact state Ahmed saw).
+        window.set_piano_download_state(
+            available=True, installed=True,
+            status="Select Steinway D-274 Hi-Fi in the Instrument list.")
         self.app.processEvents()
         try:
-            button = window.piano_download_button
-            label = window.piano_installed_label
+            # Duplicate installed label is gone: one status widget only.
+            self.assertFalse(hasattr(window, "piano_installed_label"))
+            label = window.piano_download_status_label
             self.assertTrue(label.isVisible())
-            # Same parent (general page): geometries must not intersect.
-            self.assertFalse(
-                button.geometry().intersects(label.geometry()),
-                f"button {button.geometry()} overlaps label {label.geometry()}",
-            )
+            self.assertEqual(
+                label.text(),
+                "Select Steinway D-274 Hi-Fi in the Instrument list.")
+            for other in (window.piano_download_button,
+                          window.reset_defaults_button):
+                self.assertFalse(
+                    label.geometry().intersects(other.geometry()),
+                    f"status {label.geometry()} overlaps {other.geometry()}")
+            # Real width, not a one-word-per-line narrow cell.
+            self.assertGreater(label.width(), 200)
         finally:
             window.close()
 

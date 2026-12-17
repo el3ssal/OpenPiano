@@ -61,6 +61,11 @@ class AppSettings:
     show_stats: bool = True
     controls_open: bool = False
     transpose: int = DEFAULT_TRANSPOSE
+    # One-time 2.2.0 migration: pitch shift reset to 0 on first run
+    # after upgrading (Ahmed, 17 Dec 2026). Fresh installs start True;
+    # settings files written before 2.2.0 lack the key, so loading one
+    # resets transpose to 0 once, then later user changes persist.
+    pitch_shift_reset_v220: bool = True
     sustain_percent: int = 100
     sustain_fade: int = 0
     hold_space_for_sustain: bool = False
@@ -339,7 +344,11 @@ def load_settings(path: Path | None = None) -> AppSettings:
     velocity = _clamp_velocity(payload.get("velocity"))
     show_stats = _clamp_bool(payload.get("show_stats"), True)
     controls_open = _clamp_bool(payload.get("controls_open"), False)
-    transpose = _clamp_transpose(payload.get("transpose"))
+    pitch_shift_reset_v220 = payload.get("pitch_shift_reset_v220") is True
+    transpose = (
+        _clamp_transpose(payload.get("transpose"))
+        if pitch_shift_reset_v220 else DEFAULT_TRANSPOSE
+    )
     sustain_percent = _clamp_sustain_percent(payload.get("sustain_percent"))
     sustain_fade = _clamp_sustain_fade(payload.get("sustain_fade"))
     hold_space_for_sustain = _clamp_bool(payload.get("hold_space_for_sustain"), False)
@@ -375,6 +384,7 @@ def load_settings(path: Path | None = None) -> AppSettings:
         show_stats=show_stats,
         controls_open=controls_open,
         transpose=transpose,
+        pitch_shift_reset_v220=True,
         sustain_percent=sustain_percent,
         sustain_fade=sustain_fade,
         hold_space_for_sustain=hold_space_for_sustain,
@@ -416,6 +426,7 @@ def save_settings(settings: AppSettings, path: Path | None = None) -> None:
         "show_stats": _clamp_bool(settings.show_stats, True),
         "controls_open": _clamp_bool(settings.controls_open, False),
         "transpose": _clamp_transpose(settings.transpose),
+        "pitch_shift_reset_v220": True,
         "sustain_percent": _clamp_sustain_percent(settings.sustain_percent),
         "sustain_fade": _clamp_sustain_fade(settings.sustain_fade),
         "hold_space_for_sustain": _clamp_bool(settings.hold_space_for_sustain, False),

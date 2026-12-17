@@ -20,11 +20,12 @@ based on upstream 2.0.2), so installer/version comparisons stay sane.
   cleaner Sheets toolbar with a clearer divider from the piano.
 
 ### Fixed
-- Settings → General: the "Steinway D-274 installed" note no longer
-  overlaps the Optional piano button.
+- Settings → General: single clean status line under the Optional
+  piano button (duplicate overlapping Steinway labels removed).
 - Interface size slider works: the window no longer auto-shrinks the
   chosen interface scale back down to fit the screen.
-- Pitch shift starts at 0 on a fresh install.
+- Pitch shift starts at 0: fresh installs, and a one-time reset to 0
+  on first run after upgrading to 2.2.0 (later changes persist).
 - Window close/minimize/maximize buttons are guaranteed outside
   Effects fullscreen (leaving Effects restores the native title bar
   and keeps it on screen).
