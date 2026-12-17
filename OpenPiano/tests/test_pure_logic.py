@@ -202,5 +202,23 @@ class DataMigrationTests(unittest.TestCase):
             self.assertEqual(migrate_legacy_data_dir(Path(tmp)), 0)
 
 
+class ThemeModeTests(unittest.TestCase):
+    def test_amoled_is_pure_black_and_cycles(self):
+        from openpiano.core.theme import get_theme, next_theme_mode, normalize_theme_mode
+        self.assertEqual(get_theme("amoled").app_bg, "#000000")
+        self.assertEqual(get_theme("amoled").panel_bg, "#000000")
+        self.assertEqual(next_theme_mode("light"), "dark")
+        self.assertEqual(next_theme_mode("dark"), "amoled")
+        self.assertEqual(next_theme_mode("amoled"), "light")
+        self.assertEqual(normalize_theme_mode("bogus"), "dark")
+
+    def test_amoled_setting_roundtrip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "settings.json"
+            settings_store.save_settings(
+                settings_store.AppSettings(theme_mode="amoled"), path)
+            self.assertEqual(settings_store.load_settings(path).theme_mode, "amoled")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -517,6 +517,21 @@ class MainWindow(QMainWindow):
             button.clicked.connect(lambda checked, selected_style=style: self._on_piano_style_clicked(checked, selected_style))
         add_settings_field(interface_layout, 3, 0, "Piano style", piano_style_holder)
 
+        theme_holder, self.theme_mode_group = choices(
+            self.interface_card, ("Light", "Dark", "AMOLED"))
+        self.theme_mode_buttons: dict[str, QPushButton] = {}
+        for index, mode_name in enumerate(("light", "dark", "amoled")):
+            button = self.theme_mode_group.button(index)
+            self.theme_mode_buttons[mode_name] = button
+            button.setToolTip(
+                "AMOLED: pure black background for OLED screens"
+                if mode_name == "amoled" else f"{mode_name.capitalize()} theme")
+            button.clicked.connect(
+                lambda checked, selected=mode_name:
+                checked and self.themeModeChanged.emit(selected))
+        self.theme_mode_buttons["dark"].setChecked(True)
+        add_settings_field(interface_layout, 5, 0, "Theme", theme_holder)
+
         self.anim_speed_combo = ChevronComboBox(self.interface_card)
         self.anim_speed_combo.setObjectName("animCombo")
         for speed, label in ANIMATION_SPEED_LABELS.items():
@@ -1064,7 +1079,7 @@ class MainWindow(QMainWindow):
         return build_theme_icon(mode=mode, size=size, color=self.theme.text_primary)
 
     def _refresh_footer_action_icons(self, size: int) -> None:
-        accent = self.theme.accent_hover if self._theme_mode == "dark" else self.theme.accent
+        accent = self.theme.accent_hover if self._theme_mode in ("dark", "amoled") else self.theme.accent
         for button, name in (
             (self.settings_toggle_button, "settings"),
             (self.controls_toggle_button, "controls"),
@@ -1125,8 +1140,10 @@ class MainWindow(QMainWindow):
         self._update_pin_tooltip(self._window_pinned)
 
     def _on_theme_toggle_clicked(self) -> None:
-        next_mode = "light" if self._theme_mode == "dark" else "dark"
-        self.themeModeChanged.emit(next_mode)
+        # Cycle Light -> Dark -> AMOLED (pure black) -> Light.
+        from openpiano.core.theme import next_theme_mode
+
+        self.themeModeChanged.emit(next_theme_mode(self._theme_mode))
 
     def _on_pin_toggled(self, checked: bool) -> None:
         self._apply_window_pin_state(bool(checked))
@@ -2547,7 +2564,7 @@ class MainWindow(QMainWindow):
         hwnd = int(widget.winId())
         if hwnd <= 0:
             return
-        use_dark_title_bar = 1 if self._theme_mode == "dark" else 0
+        use_dark_title_bar = 0 if self._theme_mode == "light" else 1
         try:
             import ctypes
 
@@ -2828,7 +2845,9 @@ class MainWindow(QMainWindow):
             self._keybind_overlay.hide()
 
     def set_theme_mode(self, mode: str) -> None:
-        self._theme_mode = "light" if mode == "light" else "dark"
+        from openpiano.core.theme import normalize_theme_mode
+
+        self._theme_mode = normalize_theme_mode(mode)
         if not hasattr(self, "theme_toggle_button"):
             self._apply_windows_title_bar_theme()
             return
@@ -2838,14 +2857,20 @@ class MainWindow(QMainWindow):
             self.pin_toggle_button.setIconSize(QSize(icon_px, icon_px))
         self._refresh_footer_action_icons(icon_px)
         self._refresh_pin_toggle_icon()
-        if self._theme_mode == "dark":
-            self.theme_toggle_button.setText("")
-            self.theme_toggle_button.setIcon(self._build_theme_icon("moon"))
-            self.theme_toggle_button.setToolTip("Switch to light mode")
-        else:
-            self.theme_toggle_button.setText("")
+        for mode_name, button in getattr(self, "theme_mode_buttons", {}).items():
+            button.blockSignals(True)
+            button.setChecked(mode_name == self._theme_mode)
+            button.blockSignals(False)
+        self.theme_toggle_button.setText("")
+        if self._theme_mode == "light":
             self.theme_toggle_button.setIcon(self._build_theme_icon("sun"))
-            self.theme_toggle_button.setToolTip("Switch to dark mode")
+            self.theme_toggle_button.setToolTip("Theme: Light \u2014 click for Dark")
+        elif self._theme_mode == "dark":
+            self.theme_toggle_button.setIcon(self._build_theme_icon("moon"))
+            self.theme_toggle_button.setToolTip("Theme: Dark \u2014 click for AMOLED (pure black)")
+        else:
+            self.theme_toggle_button.setIcon(self._build_theme_icon("moon"))
+            self.theme_toggle_button.setToolTip("Theme: AMOLED (pure black) \u2014 click for Light")
         self._apply_windows_title_bar_theme()
 
     def set_ui_scale(self, scale: float) -> None:

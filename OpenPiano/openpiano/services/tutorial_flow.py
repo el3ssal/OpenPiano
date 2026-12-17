@@ -165,7 +165,7 @@ class TutorialFlowService:
             {
                 "id": "interface_section",
                 "title": "Appearance",
-                "body": "Set the interface size, key colors and backlight fade. Choose Premium or Classic for a window, or Effects for a full-screen piano with a note visualizer.",
+                "body": "Choose Light, Dark or AMOLED (pure black) theme, set the interface size, key colors and backlight fade. Choose Premium or Classic for a window, or Effects for a full-screen piano with a note visualizer.",
                 "target": "interface_section",
             },
             {

@@ -158,15 +158,10 @@ def main() -> int:
         return 0
 
     controller = None
-    splash = None
     try:
-        from openpiano.ui.loading_splash import create_loading_splash
-        splash = create_loading_splash(APP_NAME)
-        splash.show()
-        app.processEvents()
+        # No splash/loading window: open directly (Ahmed, 17 Dec 2026).
         from openpiano.app_controller import PianoAppController
-        controller = PianoAppController(app, icon_path=icon_path, startup_status=splash.set_status)
-        splash.close()
+        controller = PianoAppController(app, icon_path=icon_path)
         controller.run()
         try:
             return app.exec()
@@ -174,8 +169,6 @@ def main() -> int:
             app.quit()
             return 130
     finally:
-        if splash is not None:
-            splash.close()
         if controller is not None:
             controller.shutdown()
             controller.wait_for_audio_shutdown()

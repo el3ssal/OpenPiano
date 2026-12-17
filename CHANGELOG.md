@@ -9,6 +9,11 @@ based on upstream 2.0.2), so installer/version comparisons stay sane.
 ## [Unreleased]
 
 ### Changed
+- AMOLED pure-black theme added: Light / Dark / AMOLED selectable in
+  Settings \u2192 Appearance and by clicking the footer theme button
+  (cycles the three); the choice is remembered.
+- No splash/loading window on startup anymore \u2014 the app opens
+  directly.
 - Design polish (same colors, same piano): unified Settings spacing,
   rounded buttons/dropdowns with clearer hover, quieter section
   headings, uniform footer icons with a clear active highlight, and a

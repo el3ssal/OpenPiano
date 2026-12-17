@@ -44,7 +44,7 @@ from openpiano.core.audio_levels import normalize_volume
 from openpiano.core.data_migration import migrate_legacy_data_dir
 
 SETTINGS_FILE_NAME = "OpenPiano_config.json"
-ThemeMode = Literal["dark", "light"]
+ThemeMode = Literal["dark", "light", "amoled"]
 AnimationSpeed = Literal["instant", "fast", "normal", "slow", "very_slow"]
 
 
@@ -184,7 +184,7 @@ def _clamp_velocity(value: Any) -> int:
 
 
 def _clamp_theme_mode(value: Any) -> ThemeMode:
-    return value if isinstance(value, str) and value in {"dark", "light"} else DEFAULT_THEME_MODE
+    return value if isinstance(value, str) and value in {"dark", "light", "amoled"} else DEFAULT_THEME_MODE
 
 
 def _clamp_animation_speed(value: Any) -> AnimationSpeed:

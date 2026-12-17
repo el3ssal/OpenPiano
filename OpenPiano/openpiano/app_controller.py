@@ -78,7 +78,7 @@ from openpiano.core.settings_store import (
     sheet_draft_path,
 )
 from openpiano.core.stats_logic import collect_stats_values, trim_kps_events
-from openpiano.core.theme import apply_key_color_overrides, get_theme
+from openpiano.core.theme import apply_key_color_overrides, get_theme, normalize_theme_mode
 from openpiano.services.midi_routing import MidiRoutingService
 from openpiano.services.keyboard_layout import KeyboardLayoutMonitor
 from openpiano.services.note_lifecycle import NoteLifecycleService
@@ -1796,7 +1796,7 @@ class PianoAppController(QObject):
         return True
 
     def _on_theme_mode_changed(self, mode: str) -> None:
-        theme_mode = "light" if mode == "light" else "dark"
+        theme_mode = normalize_theme_mode(mode)
         if theme_mode == self._theme_mode:
             return
         self._theme_mode = theme_mode

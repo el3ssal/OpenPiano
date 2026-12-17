@@ -4,7 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Literal
 
-ThemeMode = Literal["dark", "light"]
+ThemeMode = Literal["dark", "light", "amoled"]
+THEME_MODES: tuple[ThemeMode, ...] = ("light", "dark", "amoled")
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +35,21 @@ THEMES: dict[ThemeMode, ThemePalette] = {
         white_key="#E8E3D7",
         white_key_pressed="#B9394E",
         black_key="#15161A",
+        black_key_pressed="#7C0B23",
+    ),
+    # AMOLED: pure black background/panels for OLED screens; same red
+    # identity and piano colors as dark (Ahmed, 17 Dec 2026).
+    "amoled": ThemePalette(
+        app_bg="#000000",
+        panel_bg="#000000",
+        border="#26262A",
+        text_primary="#F4F4F5",
+        text_secondary="#B7B7BC",
+        accent="#D20F39",
+        accent_hover="#F03A5F",
+        white_key="#E8E3D7",
+        white_key_pressed="#B9394E",
+        black_key="#0A0A0C",
         black_key_pressed="#7C0B23",
     ),
     "light": ThemePalette(
@@ -83,6 +99,16 @@ def apply_key_color_overrides(
     if not kwargs:
         return theme
     return replace(theme, **kwargs)
+
+
+def normalize_theme_mode(value: object) -> ThemeMode:
+    return value if value in THEME_MODES else "dark"  # type: ignore[return-value]
+
+
+def next_theme_mode(mode: object) -> ThemeMode:
+    """Footer theme button cycle: light -> dark -> AMOLED -> light."""
+    current = normalize_theme_mode(mode)
+    return THEME_MODES[(THEME_MODES.index(current) + 1) % len(THEME_MODES)]
 
 
 def get_theme(mode: ThemeMode = "dark") -> ThemePalette:

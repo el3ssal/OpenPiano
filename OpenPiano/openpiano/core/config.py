@@ -22,7 +22,7 @@ LEGACY_DATA_DIR_NAME = "OpenPianoEl3ssal"
 SINGLE_INSTANCE_MUTEX = "OpenPianoEl3ssalMutex"
 OFFICIAL_WEBSITE_URL = "https://github.com/el3ssal/OpenPiano"
 
-DEFAULT_THEME_MODE: Literal["dark", "light"] = "dark"
+DEFAULT_THEME_MODE: Literal["dark", "light", "amoled"] = "dark"
 PianoStyle = Literal["premium", "classic", "effects"]
 DEFAULT_PIANO_STYLE: PianoStyle = "premium"
 PIANO_STYLES: tuple[PianoStyle, ...] = ("premium", "classic", "effects")
