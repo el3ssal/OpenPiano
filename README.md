@@ -62,6 +62,15 @@ no account, free and open source.**
   sounds live in `%LOCALAPPDATA%\OpenPiano` (also for the portable
   version).
 
+## Upgrading
+
+Installing a newer `OpenPianoSetup.exe` upgrades your existing
+OpenPiano in place \u2014 same folder, no second copy, and your
+settings and added sounds in `%LOCALAPPDATA%\OpenPiano` are kept
+(sounds from older builds' `OpenPianoEl3ssal` folder are copied over
+automatically on first run). If OpenPiano is open, the installer
+closes it first.
+
 ## Download
 
 Get the installer (`OpenPianoSetup.exe`) or the portable zip from

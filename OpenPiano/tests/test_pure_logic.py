@@ -220,5 +220,22 @@ class ThemeModeTests(unittest.TestCase):
             self.assertEqual(settings_store.load_settings(path).theme_mode, "amoled")
 
 
+class InstallerUpgradeTests(unittest.TestCase):
+    def test_in_place_upgrade_and_data_preservation(self):
+        from openpiano.core.config import INNO_SETUP_APP_ID
+        iss = (Path(__file__).resolve().parents[2]
+               / "installer" / "OpenPiano.iss").read_text(encoding="utf-8")
+        # Stable AppId = in-place upgrade, never a second program.
+        self.assertIn(f"AppId={INNO_SETUP_APP_ID}", iss)
+        self.assertIn("UsePreviousAppDir=yes", iss)
+        self.assertIn("CloseApplications=yes", iss)
+        # Installer must never delete user data.
+        sections = [line.strip() for line in iss.splitlines()
+                    if line.strip().startswith("[")]
+        self.assertNotIn("[InstallDelete]", sections)
+        self.assertNotIn("[UninstallDelete]", sections)
+        self.assertNotIn("LOCALAPPDATA", iss.split("[Files]")[1])
+
+
 if __name__ == "__main__":
     unittest.main()
